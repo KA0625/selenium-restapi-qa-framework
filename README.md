@@ -1,4 +1,4 @@
-# 🎯 Enterprise QA Automation Framework
+# 🎯 Enterprise Automation Framework
 
 > A comprehensive, production-grade QA automation framework combining UI testing, API validation, and hybrid architecture patterns.
 
