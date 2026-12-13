@@ -15,7 +15,7 @@ public class ExternalReport {
             // Read report name from environment variable first
             String reportName = System.getenv("REPORT_NAME");
             if (reportName == null || reportName.isEmpty()) {
-                reportName = System.getProperty("reportName", "DefaultReport");
+                reportName = System.getProperty("reportName", "TestngExtentReport");
             }
 
             String path = System.getProperty("user.dir") + "/test-output/" + reportName + ".html";

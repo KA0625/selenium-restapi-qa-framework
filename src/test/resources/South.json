@@ -10,8 +10,12 @@
         "statename": "Tennessee"
     },
 	{
-	        "state": "CT",
-	        "statename": "Connecticut"
-	    }
+	       "state": "LA",
+	       "statename": "Louisiana"
+	   },
+	{
+	        "state": "MD",
+	        "statename": "Maryland"
+	}
    
 ]

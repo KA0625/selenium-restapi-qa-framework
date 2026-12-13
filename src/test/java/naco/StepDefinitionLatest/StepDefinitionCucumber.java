@@ -14,6 +14,7 @@ import io.cucumber.java.en.And;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.When;
 import io.restassured.RestAssured;
+import naco.datadriven.DataBaseReader;
 import naco.hooks.Hooks;
 //import naco.pageobject.Page1WelcomePage;
 import naco.pageobject.Page2CountyExpolorerPage;
@@ -33,16 +34,7 @@ public class StepDefinitionCucumber {
 
     @Given("User fetches state codes from database")
     public void fetch_state_codes() throws Exception {
-        String url = "jdbc:mysql://localhost:3306/naco";
-        Connection con = DriverManager.getConnection(url, "root", "Selenium2025");
-        Statement s = con.createStatement();
-
-        ResultSet rs = s.executeQuery("SELECT StateCode FROM USA");
-
-        while (rs.next()) {
-            hooks.stateCodes.add(rs.getString("StateCode"));
-        }
-        con.close();
+        hooks.stateCodes.addAll(DataBaseReader.getDatafromDB("SELECT StateCode FROM USA"));
     }
 
     @And("User navigates to County Explorer page")

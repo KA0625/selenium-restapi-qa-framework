@@ -37,4 +37,22 @@ public class ConfigReader {
                 : (sys != null ? Boolean.parseBoolean(sys)
                 : Boolean.parseBoolean(prop.getProperty("runOnGrid", "true")));
     }
+    
+    public String getDbUrl() {
+        String env = System.getenv("DB_URL");
+        String sys = System.getProperty("dbUrl");
+        return env != null ? env : (sys != null ? sys : prop.getProperty("dbUrl"));
+    }
+
+    public String getDbUser() {
+        String env = System.getenv("DB_USER");
+        String sys = System.getProperty("dbUser");
+        return env != null ? env : (sys != null ? sys : prop.getProperty("dbUser"));
+    }
+
+    public String getDbPassword() {
+        String env = System.getenv("DB_PASSWORD");
+        String sys = System.getProperty("dbPassword");
+        return env != null ? env : (sys != null ? sys : prop.getProperty("dbPassword"));
+    }
 }
