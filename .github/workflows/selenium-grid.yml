@@ -1,4 +1,5 @@
 name: Run Selenium Tests in Cloud
+
 on:
   workflow_dispatch:
   push:
@@ -7,7 +8,6 @@ on:
 
 jobs:
   run-tests:
-    
     runs-on: ubuntu-latest
 
     services:
@@ -18,12 +18,12 @@ jobs:
         env:
           MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
           MYSQL_DATABASE: naco
-          MYSQL_DEFAULT_AUTHENTICATION_PLUGIN: mysql_native_password
         options: >-
-          --health-cmd="mysqladmin ping -h localhost"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -p${MYSQL_ROOT_PASSWORD}"
           --health-interval=5s
-          --health-timeout=15s
+          --health-timeout=10s
           --health-retries=15
+          --health-start-period=20s
           --cap-add=SYS_NICE
 
     steps:
@@ -36,17 +36,13 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install MySQL Client
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y mysql-client
-
       - name: Wait for MySQL to be ready
+        env:
+          MYSQL_PWD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
         run: |
           echo "Waiting for MySQL to be ready..."
-          sleep 15
           for i in {1..40}; do
-            if mysql -h 127.0.0.1 -u root -pSelenium2025 -e "SELECT 1" &> /dev/null; then
+            if mysql -h 127.0.0.1 -u root -e "SELECT 1" &> /dev/null; then
               echo "MySQL is ready!"
               exit 0
             fi
@@ -57,9 +53,11 @@ jobs:
           exit 1
 
       - name: Initialize Database (Create USA table)
+        env:
+          MYSQL_PWD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
         run: |
           echo "Creating USA table..."
-          mysql -h 127.0.0.1 -u root -pSelenium2025 naco << 'EOF'
+          mysql -h 127.0.0.1 -u root naco << 'EOF'
             CREATE TABLE IF NOT EXISTS USA (
               StateCode VARCHAR(5) PRIMARY KEY,
               StateName VARCHAR(100)
@@ -120,7 +118,13 @@ jobs:
           done
 
           echo "Waiting for Selenium Grid to be ready..."
-          sleep 25
+          for i in {1..24}; do
+            if curl -fsSL http://localhost:4444/status | grep -q '"ready": true'; then
+              echo "Selenium Grid is ready!"
+              break
+            fi
+            sleep 5
+          done
 
       - name: Run Chrome Tests (testng.xml)
         continue-on-error: true
@@ -129,7 +133,8 @@ jobs:
             -Dbrowser=chrome \
             -DsuiteXmlFile=testng.xml \
             -DrunOnGrid=true \
-            -Dselenium.hub.url=http://localhost:4444/wd/hub
+            -Dselenium.hub.url=http://localhost:4444/wd/hub \
+            -DdbPassword="${{ secrets.MYSQL_ROOT_PASSWORD }}"
 
       - name: Upload Chrome Report
         uses: actions/upload-artifact@v4
@@ -144,7 +149,8 @@ jobs:
             -Dbrowser=firefox \
             -DsuiteXmlFile=testng-firefox.xml \
             -DrunOnGrid=true \
-            -Dselenium.hub.url=http://localhost:4444/wd/hub
+            -Dselenium.hub.url=http://localhost:4444/wd/hub \
+            -DdbPassword="${{ secrets.MYSQL_ROOT_PASSWORD }}"
 
       - name: Upload Firefox Report
         uses: actions/upload-artifact@v4
