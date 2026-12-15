@@ -62,8 +62,9 @@ public class TC_4_Master_Parameterized_CountyWebsiteValidation extends BaseTest 
 		    p3 = new Page3CountyInfo(driver);
 		    Map<String, String> websiteMap = p3.getCountyInfo(Map.of(countyName, fips));
 		    String website = websiteMap.get(countyName);
-		    int status = p3.getStatusHybrid(website);
+		   // int status = p3.getStatusHybrid(website);
 
+		    int status = p3.getLinkStatus(website);
 		  
 		   // int status = p3.getBrokenLinkCDP(website);
 		  

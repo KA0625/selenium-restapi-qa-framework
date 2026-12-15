@@ -4,26 +4,38 @@ import static io.restassured.RestAssured.given;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.*;
 
 import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.chrome.ChromeDriver;
-import org.openqa.selenium.devtools.DevTools;
-import org.openqa.selenium.devtools.v147.network.Network;
-import org.openqa.selenium.devtools.v147.network.model.Response;
+
 import org.openqa.selenium.support.PageFactory;
 import org.openqa.selenium.WebDriverException;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.devtools.DevTools;
+import org.openqa.selenium.devtools.SeleniumCdpConnection;
+import org.openqa.selenium.devtools.v147.v147Domains;
+import org.openqa.selenium.devtools.v147.network.Network;
+import org.openqa.selenium.devtools.v147.network.model.ResourceType;
+import org.openqa.selenium.remote.RemoteWebDriver;
+import org.openqa.selenium.remote.Augmenter;
+import org.openqa.selenium.devtools.Connection;
+
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import naco.reusablecomponent.AbstractComponents;
+import naco.reusablecomponent.ConfigReader;
 
 public class Page3CountyInfo extends AbstractComponents {
 
     public WebDriver driver;
+    private static final AtomicBoolean CDP_WARNING_SHOWN = new AtomicBoolean(false);
+    private final String linkCheck = new ConfigReader().getLinkCheck();
 
     public Page3CountyInfo(WebDriver driver) {
         super(driver);
@@ -106,99 +118,80 @@ public class Page3CountyInfo extends AbstractComponents {
         String msg = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
         Throwable cause = e.getCause();
 
-        if (msg.contains("err_connection_timed_out") || msg.contains("timeout")) return 408;
+       
         if (msg.contains("err_name_not_resolved") || cause instanceof java.net.UnknownHostException) return 503;
         if (msg.contains("err_connection_refused") || cause instanceof java.net.ConnectException) return 503;
         if (msg.contains("ssl") || cause instanceof javax.net.ssl.SSLHandshakeException) return 525;
+       
+        if (msg.contains("err_connection_timed_out") || msg.contains("err_timed_out") || e instanceof org.openqa.selenium.TimeoutException || msg.contains("timed out")) return 408;
+
 
         return 520;
     }
 
     // CDP status capture
-   /* private int tryGetStatusWithCDP(String link) {
-        if (!(driver instanceof ChromeDriver)) {
-            return -1;
-        }
-
-        ChromeDriver chrome = (ChromeDriver) driver;
-        DevTools devTools = chrome.getDevTools();
-        try {
-            devTools.createSession();
-        } catch (Exception e) {
-            return -1;
-        }
-
-        final int[] statusCode = { -1 };
-
-        try {
-            devTools.send(Network.enable(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
-
-            devTools.addListener(Network.responseReceived(), responseReceived -> {
-                try {
-                    Response resp = responseReceived.getResponse();
-                    if (resp == null) return;
-                    String resUrl = resp.getUrl() == null ? "" : resp.getUrl();
-                    int st = resp.getStatus();
-
-                    if (resUrl.equalsIgnoreCase(link) || resUrl.startsWith(link)) {
-                        if (statusCode[0] == -1) statusCode[0] = st;
-                    }
-                } catch (Exception ignored) {}
-            });
-        } catch (Exception e) {
-            return -1;
-        }
-
-        try {
-            driver.get(link);
-        } catch (WebDriverException e) {
-            try { devTools.close(); } catch (Exception ignored) {}
-            throw e;
-        }
-
-        long deadline = System.currentTimeMillis() + 8000;
-        while (statusCode[0] == -1 && System.currentTimeMillis() < deadline) {
-            try { Thread.sleep(200); } catch (InterruptedException ignored) {}
-        }
-
-        try { devTools.close(); } catch (Exception ignored) {}
-
-        return statusCode[0];
-    }
-
-  /*  // Main method used by tests
-    public int getBrokenLinkCDP(String link) {
+    public int getStatusCDP(String link) {
         if (link == null || link.trim().isEmpty()) return -1;
-
         if (!link.startsWith("http://") && !link.startsWith("https://")) {
             link = "https://" + link;
         }
 
-        if (!(driver instanceof ChromeDriver)) {
-            return getHttpStatusFallback(link);
+        DevTools devTools;
+        AtomicInteger status = new AtomicInteger(-1);
+        AtomicReference<String> mainFrame = new AtomicReference<>();
+        try {
+           
+            Optional<Connection> connection = SeleniumCdpConnection.create(driver);
+            if (connection.isEmpty()) {          // not a Chromium browser -> no CDP
+                return getStatusHybrid(link);
+            }
+            devTools = new DevTools(v147Domains::new, connection.get());
+            devTools.createSessionIfThereIsNotOne();
+            devTools.send(Network.enable(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
+            devTools.addListener(Network.responseReceived(), event -> {
+                // Keep the LAST response of the main frame, so a redirect (301/302) ends as the
+                // status the browser finally received. Iframe documents are ignored.
+                if (event.getType() == ResourceType.DOCUMENT && event.getResponse() != null) {
+                    String frame = String.valueOf(event.getFrameId().orElse(null));
+                    mainFrame.compareAndSet(null, frame);
+                    if (frame.equals(mainFrame.get())) {
+                        status.set(event.getResponse().getStatus());
+                    }
+                }
+            });
+        } catch (Exception e) {
+           
+            if (CDP_WARNING_SHOWN.compareAndSet(false, true)) {
+                System.err.println("CDP unavailable, using REST/HTTP check instead: " + e.getMessage());
+            }
+            return getStatusHybrid(link);
         }
 
         try {
-            int cdpStatus = tryGetStatusWithCDP(link);
-            if (cdpStatus != -1) {
-                return cdpStatus;
-            }
+            driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(45));
+            driver.get(link);
         } catch (WebDriverException e) {
             int classified = classifyWebDriverException(e);
-            if (classified != 520) {
-                return classified;
-            } else {
-                int probe = getHttpStatusFallback(link);
-                if (probe == 200) return 520;
-                else if (probe > 0) return probe;
-                else return 520;
+            if (classified != 520) return classified;
+            int probe = getHttpStatusFallback(link);
+            return probe > 0 && probe != 200 ? probe : 520;
+        } finally {
+            try {
+                devTools.clearListeners();
+                devTools.send(Network.disable());
+                devTools.close();
+            } catch (Exception ignored) {
+                // session may already be closed
             }
-        } catch (Exception e) {
-            // no logging here
         }
+        return status.get() > 0 ? status.get() : getHttpStatusFallback(link);
+    }
 
-        return getHttpStatusFallback(link);
-    }*/
+    /** Link check used by the tests: CDP when linkCheck=cdp, otherwise REST Assured with HTTP fallback. */
+    public int getLinkStatus(String url) {
+        return "cdp".equalsIgnoreCase(linkCheck) ? getStatusCDP(url) : getStatusHybrid(url);
+    }
+
     public int getStatusHybrid(String url) {
 
         // 1. Try RestAssured GET first (fast + works on Grid)
@@ -210,13 +203,4 @@ public class Page3CountyInfo extends AbstractComponents {
         // 2. Fallback to HTTP probe (works everywhere)
         return getHttpStatusFallback(url);
     }
-
-    // Hybrid helper
-  /*  public int getStatusHybrid(String url) {
-        int status = getBrokenLinkCDP(url);
-        if (status == -1) {
-            status = getHttpStatusFallback(url);
-        }
-        return status;
-    }*/
 }

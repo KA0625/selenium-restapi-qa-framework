@@ -60,6 +60,10 @@ public class BaseTest {
                     options.addArguments("--dns-prefetch-disable");
                     options.addArguments("--ignore-certificate-errors");
                     options.addArguments("--disable-dev-shm-usage");
+                    if (config.getBrowserVersion() != null) {
+                    	                        options.setBrowserVersion(config.getBrowserVersion());
+                    	                  }
+
                     driver = new RemoteWebDriver(new URL(hubUrl), options);
 
                 } else if (browserName.equalsIgnoreCase("firefox")) {
@@ -83,6 +87,13 @@ public class BaseTest {
                     WebDriverManager.chromedriver().setup();
                     ChromeOptions options = new ChromeOptions();
                     options.setAcceptInsecureCerts(true);
+                    String browserVersion = config.getBrowserVersion();
+                        if (browserVersion != null) {
+                                 options.setBrowserVersion(browserVersion);
+                                       } else {
+                                           WebDriverManager.chromedriver().setup();
+                                       }
+
                     driver = new ChromeDriver(options);
 
                 } else if (browserName.equalsIgnoreCase("firefox")) {

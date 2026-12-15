@@ -54,7 +54,8 @@ public class TC10_West_DB_CountyValidation extends BaseTest {
 		Map<String, String> websiteMap = p3.getCountyInfo(Map.of(countyName, fips));
 		String website = websiteMap.get(countyName);
 		//int status = p3.getLinkStatusCode(website);
-		int status=   p3.getStatusHybrid(website);
+		//int status=   p3.getStatusHybrid(website);
+		  int status = p3.getLinkStatus(website);
 		Listeners.test.get().info("Validating: " + countyName + " | URL: " + website);
 		Assert.assertNotNull(website, "FAIL: Website link is NULL for county: " + countyName);
 		Assert.assertFalse(website.isEmpty(), "FAIL: Website link is EMPTY for county: " + countyName);

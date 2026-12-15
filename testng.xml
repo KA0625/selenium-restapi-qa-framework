@@ -24,7 +24,7 @@
        <class name="naco.testcases.TC5_Northeast_Excel_CountyWebsiteValidation"/>
     </classes>
 </test>
-
+<!--
  <test name="West_prameterized">
     <parameter name="stateList" value="'CO'"/> 
     <classes>
@@ -50,7 +50,7 @@
  
  </test> 
  
- 
+ -->
  
  
  

@@ -38,6 +38,22 @@ public class ConfigReader {
                 : Boolean.parseBoolean(prop.getProperty("runOnGrid", "true")));
     }
     
+    public String getBrowserVersion() {
+    	       String env = System.getenv("BROWSER_VERSION");
+    	        String sys = System.getProperty("browserVersion");
+    	        String v = env != null ? env : (sys != null ? sys : prop.getProperty("browserVersion"));
+    	        return (v == null || v.trim().isEmpty()) ? null : v.trim();
+    	    }
+    	
+    	   
+    	    public String getLinkCheck() {
+    	        String env = System.getenv("LINK_CHECK");
+    	        String sys = System.getProperty("linkCheck");
+    	        return env != null ? env : (sys != null ? sys : prop.getProperty("linkCheck", "hybrid"));
+    	    }
+    	
+
+    
     public String getDbUrl() {
         String env = System.getenv("DB_URL");
         String sys = System.getProperty("dbUrl");
