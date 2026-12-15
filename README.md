@@ -1,310 +1,268 @@
-# 🎯 Enterprise Automation Framework
+<div align="center">
 
-> A comprehensive, production-grade QA automation framework combining UI testing, API validation, and hybrid architecture patterns.
+# 🎯 Selenium + REST API QA Automation Framework
 
-![Framework Architecture](https://img.shields.io/badge/Architecture-Hybrid%20Automation-blue)
-![Test Framework](https://img.shields.io/badge/Framework-TestNG%2BCucumber-brightgreen)
-![Selenium Grid](https://img.shields.io/badge/Parallel%20Execution-Selenium%20Grid-orange)
-![Reporting](https://img.shields.io/badge/Reporting-Extent%20%2B%20Allure-red)
+### One project · many testing approaches · built to show the full range of a QA automation engineer's skills
+
+![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
+![Selenium](https://img.shields.io/badge/Selenium-4.43-43B02A?logo=selenium&logoColor=white)
+![TestNG](https://img.shields.io/badge/TestNG-7.12-FF6F00)
+![Cucumber](https://img.shields.io/badge/Cucumber-BDD-23D96C?logo=cucumber&logoColor=white)
+![REST Assured](https://img.shields.io/badge/REST%20Assured-5.4-6DB33F)
+![CDP](https://img.shields.io/badge/Chrome-DevTools%20Protocol-4285F4?logo=googlechrome&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-3.9-C71A36?logo=apachemaven&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Selenium Grid](https://img.shields.io/badge/Selenium-Grid-FF9900)
+![GitHub Actions](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
+![Extent](https://img.shields.io/badge/Report-Extent-E91E63)
+![Allure](https://img.shields.io/badge/Report-Allure-8E44AD)
+
+</div>
 
 ---
 
 ## 📋 Table of Contents
-
-- [Overview](#overview)
-- [Key Features](#-key-features)
-- [Tech Stack](#-tech-stack)
-- [Architecture](#-architecture)
-- [Getting Started](#-getting-started)
-- [Project Structure](#-project-structure)
-- [Configuration](#-configuration)
-- [Test Execution](#-test-execution)
-- [CI/CD Integration](#-cicd-integration)
-- [Reporting](#-reporting)
-- [Best Practices](#-best-practices)
+[Overview](#-overview) · [Why it looks "over-engineered"](#-why-this-project-is-intentionally-multi-approach) · [Architecture](#-architecture) · [Approaches at a glance](#-approaches-at-a-glance) · [Tech stack](#-tech-stack) · [Project structure](#-project-structure) · [Getting started](#-getting-started) · [Configuration](#-configuration) · [How to run](docs/HOW_TO_RUN.md) · [Reports](#-reports) · [CI/CD](#-cicd) · [Demo videos](#-demo-videos) · [Known notes](#-known-notes) · [Author](#-author)
 
 ---
 
-## Overview
+## 🌟 Overview
 
-A sophisticated, enterprise-level QA automation framework designed to streamline testing workflows across multiple domains:
+This framework validates the **NACO County Explorer** (<https://explorer.naco.org>): for every US state it reads the list of counties, opens each county's website, and verifies that the link is alive (HTTP 200). That is roughly **3,000 county websites** checked across 50 states.
 
-✅ **UI Testing** - Selenium-based web application testing  
-✅ **API Testing** - REST API validation and link verification  
-✅ **Data-Driven Testing** - Excel, JSON, and JDBC database support  
-✅ **Parallel Execution** - Distributed testing via Selenium Grid  
-✅ **CI/CD Ready** - Jenkins integration with automated pipeline triggers  
-✅ **Advanced Reporting** - Extent and Allure reporting with rich visualizations  
+It combines **UI automation** (Selenium), **API / link validation** (REST Assured and Chrome DevTools Protocol), **data-driven testing**, **BDD**, **parallel and distributed execution**, and **CI/CD**, all on top of a single shared Page Object core.
 
 ---
 
-## 🚀 Key Features
+## 🎨 Why this project is intentionally multi-approach
 
-### 🎯 Dual Testing Capabilities
-- **Selenium UI Automation** - WebDriver-based testing with advanced element interactions
-- **REST API Testing** - Comprehensive API validation, response verification, and link health checks
+This is a portfolio project, so I built it to show that I can do **each of these approaches and make them all work**: build them, run them, and compare them side by side in one codebase.
 
-### 🏗️ Design Patterns
-- **Page Object Model (POM)** - Maintainable, scalable UI test structure
-- **Page Factory** - Optimized element initialization and management
-- **Data-Driven Framework** - Parameterized tests with external data sources
+| Dimension | Typical project | What this project demonstrates |
+|---|---|---|
+| 🧪 Test framework | TestNG **or** Cucumber | **TestNG** and **Cucumber (BDD)** |
+| 🗂️ Data-driven source | Usually MySQL | **Excel · JSON · MySQL (JDBC) · suite-XML parameters** |
+| 🔗 Link check | REST API | **REST Assured** · **Hybrid** · **Chrome DevTools Protocol (CDP)** |
+| 📊 Report | Extent or Allure | **Extent** (TestNG) and **Allure** (Cucumber) |
+| 🖥️ Execution | Local first, then cloud | **Local · Selenium Grid (standalone / hub + nodes) · Docker · ☁️ Cloud** |
+| 🌐 Browsers | Multiple browsers | **Chrome · Firefox · Edge** |
+| 🚀 CI/CD | GitHub Actions | **GitHub Actions** (Docker + Selenium Grid on every push). Because the run is plain Maven and Docker, it can also be executed from **Jenkins** |
 
-### 📊 Test Framework Integration
-- **TestNG** - Powerful test configuration and execution control
-- **Cucumber/Gherkin** - BDD-style scenario writing for business stakeholder alignment
-- **Hybrid Architecture** - Seamless integration of procedural and BDD approaches
-
-### ⚡ Parallel & Distributed Execution
-- **Selenium Grid** - Scale tests across multiple machines and browsers
-- **Multi-threaded Execution** - Reduce test suite runtime significantly
-- **Cross-browser Testing** - Chrome, Firefox, Safari, Edge compatibility
-
-### 💾 Data Management
-- **JDBC Support** - Direct database connectivity for complex data validations
-- **Excel Integration** - Read/write test data and validation matrices
-- **JSON Handling** - Flexible data format for API and configuration management
-
-### 📈 Comprehensive Reporting
-- **Extent Reports** - Interactive HTML dashboards with screenshot attachments
-- **Allure Reports** - Enhanced test analytics with historical trends
-- **Detailed Logs** - Full execution traces for root cause analysis
-
----
-
-## 🛠️ Tech Stack
-
-| Component | Technology |
-|-----------|------------|
-| **Test Automation** | Selenium WebDriver, TestNG, Cucumber |
-| **Programming Language** | Java (primary) |
-| **API Testing** | REST Assured, HTTP Client, CDP |
-| **Build Tool** | Maven|
-| **Version Control** | Git/GitHub |
-| **CI/CD Platform** | Jenkins |
-| **Distributed Testing** | Selenium Grid |
-| **Reporting** | Extent Reports, Allure Framework |
-| **Database** | JDBC (MySQL, PostgreSQL, Oracle supported) |
-| **Configuration** | YAML, Properties Files |
+> Each approach runs on its own and has its own report, while all of them share one Page Object core.
 
 ---
 
 ## 🏛️ Architecture
 
+The design follows the ISTQB **Generic Test Automation Architecture (gTAA)** idea of separating *what is tested* from *how it is driven*, in layers.
+
+![Architecture](docs/architecture.svg)
+
+| Layer | Contents | gTAA mapping |
+|---|---|---|
+| **1 · Test Scripts** | TestNG classes (`TC1`–`TC10`), Cucumber features and step definitions, suite XMLs, runners | Test Definition + Test Execution |
+| **2 · Business Logic** | Page Objects: `Page1WelcomePage` → `Page2CountyExpolorerPage` → `Page3CountyInfo` | Test Definition (business keywords) |
+| **3 · Core Library** | `BaseTest`, `ConfigReader`, `AbstractComponents`, data readers, `Listeners`, `ExternalReport`, `RetryFailedTest` | Test Execution / shared services |
+| **4 · Adapters** | Selenium WebDriver, REST Assured, CDP, JDBC, Apache POI, Jackson | Test Adaptation |
+
+**Key design rule:** both tracks (TestNG and Cucumber) call the *same* Page Objects. Only the test layer and the report differ.
+
+### Execution flow
+
+```mermaid
+flowchart LR
+    A[Data source<br/>Excel / JSON / MySQL / XML param] --> B[Test class or Feature]
+    B --> C[Page Objects]
+    C --> D[Selenium: read counties + FIPS]
+    D --> E{Link check}
+    E -->|REST| F[REST Assured HEAD/GET]
+    E -->|CDP| G[Chrome DevTools]
+    E -->|Hybrid| H[REST then browser fallback]
+    F & G & H --> I[Assert HTTP 200]
+    I --> J[Extent / Allure report + screenshots]
+```
+
+---
+
+## 🧩 Approaches at a glance
+
+### Data-driven sources
+
+| Source | Where | Used by |
+|---|---|---|
+| 📗 Excel (Apache POI) | `USA_State.xlsx` | TC5 · TC7 · TC9 |
+| 🟨 JSON (Jackson) | `src/test/resources/*.json` | TC1 · TC6 · TC8 |
+| 🛢️ MySQL (JDBC) | table `USA` in schema `naco` | TC2 · TC3 · TC3.1 · TC10 · Cucumber |
+| 🏷️ Parameterized | `stateList` parameter in suite XML | TC4 Master (any states, any split) |
+
+### Execution modes
+
+| Mode | Suite / runner | Report |
+|---|---|---|
+| TestNG, Chrome, parallel | `testng.xml` | Extent → `test-output/` |
+| TestNG, Firefox | `testng-firefox.xml` | Extent → `test-output/` |
+| TestNG, CDP link check | `testng-cdp.xml` | Extent → `test-output/` |
+| Cucumber BDD | `src/test/java/runner/naco/*` | Allure → `allure-results/` |
+| Selenium Grid | any suite with `-DrunOnGrid=true` | same as above |
+| Docker Compose | `docker compose …` | Extent → `test-output/` |
+| ☁️ Cloud: GitHub Actions | `.github/workflows/selenium-grid.yml` | artifacts of the run |
+
+---
+
+## 🛠️ Tech stack
+
+| Area | Technology |
+|---|---|
+| Language / build | Java 17, Maven |
+| UI automation | Selenium WebDriver 4.43, WebDriverManager |
+| Test frameworks | TestNG 7.12, Cucumber 7.15 (JUnit runner, PicoContainer) |
+| API / link check | REST Assured 5.4, Chrome DevTools Protocol |
+| Data | Apache POI (Excel), Jackson (JSON), MySQL Connector/J (JDBC) |
+| Reporting | Extent Reports 5, Allure 2.24 |
+| Infrastructure | Selenium Grid 4, Docker & Docker Compose |
+| CI/CD | GitHub Actions |
+
+---
+
+## 📁 Project structure
+
 ```
 selenium-restapi-qa-framework/
-│
-├── 📁 src/main/java/
-│   ├── pages/                    # Page Object Models
-│   ├── api/                      # REST API utilities
-│   ├── utils/                    # Helper functions
-│   ├── config/                   # Configuration management
-│   └── factory/                  # WebDriver factory
-│
-├── 📁 src/test/java/
-│   ├── tests/                    # Test classes (UI & API)
-│   └── hooks/                    # Cucumber hooks & setup/teardown
-│
-├── 📁 src/test/resources/
-│   ├── features/                 # Gherkin feature files (BDD scenarios)
-│   ├── testdata/                 # Excel, JSON test data
-│   └── config/                   # Environment configurations
-│
-├── 📁 reports/                   # Extent & Allure reports
-├── 📁 screenshots/               # Failure screenshots
-├── pom.xml                       # Maven dependencies
-└── README.md                     # This file
+├── src/
+│   ├── main/java/naco/
+│   │   ├── pageobject/              # Business logic: Page1, Page2, Page3
+│   │   └── reusablecomponent/       # Core library
+│   │       ├── BaseTest.java        #   driver factory (local / Grid, Chrome / Firefox / Edge)
+│   │       ├── ConfigReader.java    #   env var → -D property → global.properties
+│   │       ├── AbstractComponents.java  # explicit waits
+│   │       ├── ExternalReport.java  #   Extent setup
+│   │       ├── RetryFailedTest.java
+│   │       └── listeners/Listeners.java # Extent logging, screenshots, failure classes, state summary
+│   └── test/
+│       ├── java/naco/
+│       │   ├── testcases/           # TestNG: TC1 … TC10
+│       │   ├── datadriven/          # ExcelReader, JsonReader, DataBaseReader
+│       │   ├── StepDefinitionLatest/ # Cucumber steps
+│       │   └── hooks/               # Cucumber Before/After + Allure screenshots
+│       ├── java/runner/naco/        # Cucumber runners
+│       └── resources/
+│           ├── global.properties    # defaults
+│           ├── *.json               # JSON test data
+│           └── naco/CucumberFeature/ # 48 state feature files, 8 regions
+├── testng.xml · testng-firefox.xml · testng-cdp.xml
+├── USA_State.xlsx                   # Excel test data
+├── docs/                            # architecture.svg, HOW_TO_RUN.md
+├── Dockerfile · docker-compose.yml · docker-entrypoint.sh
+├── .github/workflows/selenium-grid.yml
+└── pom.xml
 ```
 
 ---
 
-## 🚀 Getting Started
+## 🚀 Getting started
 
-### Prerequisites
+**Prerequisites:** JDK 17+, Maven 3.9+, Chrome and/or Firefox. MySQL is needed only for the DB-driven tests and the Cucumber track. Docker Desktop is needed only for the Docker run.
 
-- **Java 11+** - JDK installation
-- **Maven 3.6+** - Dependency management
-- **Git** - Version control
-- **Chrome/Firefox** - Browser for local execution
+```bash
+git clone https://github.com/KA0625/selenium-restapi-qa-framework.git
+cd selenium-restapi-qa-framework
+mvn clean test-compile
+```
 
-### Installation
-
-1. **Clone the Repository**
-   ```bash
-   git clone https://github.com/KA0625/selenium-restapi-qa-framework.git
-   cd selenium-restapi-qa-framework
-   ```
-
-2. **Install Dependencies**
-   ```bash
-   mvn clean install
-   ```
-
-3. **Configure Environment**
-   - Update `src/test/resources/config/config.properties`
-   - Set browser type, base URL, API endpoints
-   - Configure database credentials (if needed)
-
-4. **Verify Setup**
-   ```bash
-   mvn verify
-   ```
+### Database (for DB-driven tests and Cucumber)
+Create a MySQL schema named `naco` with a table `USA` that has a `StateCode` column. Never commit your password. Pass it at run time as shown below.
 
 ---
 
-## Selenium Grid Setup
-```bash
-# Start Selenium Grid Hub
-java -jar selenium-server-standalone.jar -role hub
+## ⚙️ Configuration
 
-# Start Node (Chrome)
-java -jar selenium-server-standalone.jar -role node -hub http://localhost:4444
-```
+Every setting is resolved in this order: **environment variable → `-D` command-line property → `global.properties`**.
 
----
-
-## 🧪 Test Execution
-
-### Run All Tests
-```bash
-mvn test
-```
-
-### Run Specific Feature File
-```bash
-mvn test -Dtest=LoginTests
-mvn test -Dcucumber.options="src/test/resources/features/login.feature"
-```
-
-### Run Tests by Tag
-```bash
-mvn test -Dcucumber.options="--tags @smoke"
-mvn test -Dcucumber.options="--tags @regression"
-```
-
-### Parallel Execution
-```bash
-mvn test -Dparallel=true -Dthreads=4
-```
-
-### Run on Selenium Grid
-```bash
-mvn test -DgridURL=http://localhost:4444 -Dbrowser=chrome
-```
-Video Link of Testng-Parallel-Execution -Extent Report : https://youtu.be/w9bJIOvSb-0
-Video Link of Cucumber -Junit Execution -Allure Report : https://youtu.be/gN-vjj1KcRU
-Video Link of Docker Execution using Selenium grid :    https://youtu.be/1LFiWLF-zBs
-
-
-## 📊 Reporting
-
-### Extent Reports
-- **Location:** `reports/ExtentReport.html`
-- **Features:**
-  - Dashboard with pass/fail metrics
-  - Screenshot attachments on failure
-  - Timeline visualization
-  - Test categorization
-
-### Allure Reports
-```bash
-mvn allure:serve
-```
-- **Location:** `target/site/allure-report/`
-- **Features:**
-  - Historical trend analysis
-  - Failed test analytics
-  - Detailed timeline
-  - Defect tracking integration
-
-### Generate Reports
-```bash
-# Extent Report
-mvn test -DreportType=extent
-
-# Allure Report
-mvn test
-allure generate --clean -o allure-report
-```
+| Setting | `-D` property | Env variable | Default |
+|---|---|---|---|
+| Browser | `-Dbrowser` | `BROWSER` | `chrome` |
+| Run on Grid | `-DrunOnGrid` | `RUN_ON_GRID` | `true` |
+| Grid URL | `-DhubUrl` | `SELENIUM_HUB_URL` | `http://localhost:4444/wd/hub` |
+| Link check method | `-DlinkCheck` | `LINK_CHECK` | `hybrid` |
+| Pinned browser version | `-DbrowserVersion` | `BROWSER_VERSION` | latest |
+| Base URL | `-DbaseUrl` | `BASE_URL` | `https://explorer.naco.org` |
+| DB URL / user / password | `-DdbUrl` `-DdbUser` `-DdbPassword` | `DB_URL` `DB_USER` `DB_PASSWORD` | local MySQL |
+| Report file name | `-DreportName` | `REPORT_NAME` | name of the suite XML |
 
 ---
 
-## 🎓 Best Practices
+## ▶️ How to run
 
-### ✅ Test Design
-- Follow **Single Responsibility Principle** - One assertion per test scenario
-- Use **Data-Driven Testing** for multiple input combinations
-- Implement **Explicit Waits** instead of hard sleeps
-- Maintain **DRY** (Don't Repeat Yourself) principle
+Quick start (TestNG, Chrome, local):
 
-### ✅ Code Quality
-- Use **Page Object Model** for UI automation
-- Implement **Proper Exception Handling**
-- Write **Meaningful Assertions** with clear failure messages
-- Keep **Test Data Externalized**
+```bash
+mvn clean test -DsuiteXmlFile=testng.xml -Dbrowser=chrome -DrunOnGrid=false -DdbPassword=<your-db-password>
+```
 
-### ✅ Maintenance
-- **Regular Dependency Updates** - Keep libraries current
-- **Review Flaky Tests** - Identify and stabilize unreliable tests
-- **Clean Up Reports** - Archive old execution results
-- **Documentation** - Keep README and inline comments updated
-
-### ✅ Performance
-- **Parallel Test Execution** - Reduce overall runtime
-- **Selective Test Runs** - Use tags for smoke/regression
-- **Resource Optimization** - Close resources properly (WebDriver, connections)
+📖 **Every run mode (Firefox, CDP, Cucumber + Allure, Selenium Grid, Docker, GitHub Actions) is in [docs/HOW_TO_RUN.md](docs/HOW_TO_RUN.md).**
 
 ---
 
-## 📚 Additional Resources
+## 📊 Reports
 
-- [Selenium Documentation](https://www.selenium.dev/documentation/)
-- [TestNG Documentation](https://testng.org/doc/)
-- [Cucumber Documentation](https://cucumber.io/docs/cucumber/)
-- [Allure Reporting](https://docs.qameta.io/allure/)
-- [Extent Reports](https://www.extentreports.com/)
+| Track | Report | Location | Contains |
+|---|---|---|---|
+| TestNG | **Extent (Spark)** | `test-output/<suite-name>.html` | dashboard, per-test log, failure screenshots, failure categories (Website Down / Timeout / SSL / Assertion), **per-state summary table** with pass, fail and time taken |
+| Cucumber | **Allure** | `allure-results/` → `allure serve` | scenarios, steps, attached failure screenshots |
 
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these guidelines:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/YourFeature`)
-3. Commit changes (`git commit -m 'Add YourFeature'`)
-4. Push to branch (`git push origin feature/YourFeature`)
-5. Open a Pull Request
+The Extent report is named after the suite file you ran (`testng.xml` → `testng.html`), so runs do not overwrite each other.
 
 ---
 
-## 📝 License
+## 🔄 CI/CD
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+`.github/workflows/selenium-grid.yml` runs on **every push to `main`** (and on manual dispatch). It starts MySQL as a service, brings up the Selenium Grid in Docker, runs the suite, and publishes the results.
+
+```mermaid
+flowchart LR
+    P[git push] --> G[GitHub Actions]
+    G --> M[(MySQL service)]
+    G --> D[Docker: Selenium Hub + Chrome node]
+    D --> T[Maven test run]
+    M --> T
+    T --> R[Extent report artifact]
+```
+Secrets such as `MYSQL_ROOT_PASSWORD` are stored in **GitHub repository secrets**, never in the code.
+
+---
+
+## 🎬 Demo videos
+
+| Demo | Link |
+|---|---|
+| 🧪 TestNG parallel execution + Extent report | <https://youtu.be/w9bJIOvSb-0> |
+| 🥒 Cucumber (JUnit) execution + Allure report | <https://youtu.be/gN-vjj1KcRU> |
+| 🐳 Docker + Selenium Grid execution | <https://youtu.be/1LFiWLF-zBs> |
+| 🎥 *(add title here, for example: GitHub Actions CI/CD run)* | **`<ADD YOUR VIDEO LINK HERE>`** |
+
+---
+
+## 📝 Known notes
+
+- The link check treats anything other than HTTP **200** as a failure. Some county sites answer **403** to automated requests, or redirect with **301**, so a few failures are expected and reflect the site's behaviour, not a framework fault. Each failure is categorised and screenshotted in the report.
+- Without `-DsuiteXmlFile`, Maven stops with `testSuiteXmlFiles0 has null value`.
+- `runOnGrid` defaults to `true`. For a plain local run, pass `-DrunOnGrid=false`.
+
+---
+
+## 🧠 Skills demonstrated
+
+`Page Object Model` · `Page Factory` · `Data-driven testing (Excel, JSON, JDBC, parameters)` · `BDD / Gherkin` · `Parallel execution` · `Selenium Grid` · `Docker` · `CI/CD` · `REST API validation` · `Chrome DevTools Protocol` · `Custom listeners & reporting` · `Retry & resilience` · `Layered architecture (ISTQB gTAA)`
 
 ---
 
 ## 👤 Author
 
 **KA0625**
-
-- 🔗 GitHub: [@KA0625](https://github.com/KA0625)
-- LinkedIn: https://www.linkedin.com/in/aathirai-sethuraman/
-
----
-
-## 📞 Support
-
-For issues, questions, or suggestions:
-- Open an [Issue](https://github.com/KA0625/selenium-restapi-qa-framework/issues)
-- Check existing documentation
-- Review code examples in `src/test/`
-
----
+🔗 GitHub: [@KA0625](https://github.com/KA0625) · 💼 LinkedIn: <https://www.linkedin.com/in/aathirai-sethuraman/>
 
 <div align="center">
 
-**⭐ If you find this framework useful, please consider starring the repository!**
-
-Built with ❤️ for Quality Assurance Professionals
+⭐ If this project helped you, please consider giving it a star.
 
 </div>
