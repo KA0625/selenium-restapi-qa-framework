@@ -42,7 +42,7 @@ This is a portfolio project, so I built it to show that I can do **each of these
 |---|---|---|
 | 🧪 Test framework | TestNG **or** Cucumber | **TestNG** and **Cucumber (BDD)** |
 | 🗂️ Data-driven source | Usually MySQL | **Excel · JSON · MySQL (JDBC) · suite-XML parameters** |
-| 🔗 Link check | REST API | **REST Assured** · **Hybrid** · **Chrome DevTools Protocol (CDP)** |
+| 🔗 Link check | REST API | **REST Assured** · **Chrome DevTools Protocol (CDP)** |
 | 📊 Report | Extent or Allure | **Extent** (TestNG) and **Allure** (Cucumber) |
 | 🖥️ Execution | Local first, then cloud | **Local · Selenium Grid (standalone / hub + nodes) · Docker · ☁️ Cloud** |
 | 🌐 Browsers | Multiple browsers | **Chrome · Firefox · Edge** |
@@ -56,7 +56,56 @@ This is a portfolio project, so I built it to show that I can do **each of these
 
 The design follows the ISTQB **Generic Test Automation Architecture (gTAA)** idea of separating *what is tested* from *how it is driven*, in layers.
 
-![Architecture](docs/architecture.svg)
+```mermaid
+block-beta
+  columns 4
+  LB1["LAYER 1<br/>TEST SCRIPTS<br/>Test Definition + Execution"]
+  block:B1:3
+    columns 2
+    T1["🧪 TestNG track → Extent Report<br/>TC1 · TC5–TC9 (Excel / JSON)<br/>TC2 · TC3 · TC3.1 · TC10 (MySQL)<br/>TC4 Master Parameterized"]
+    T2["🥒 Cucumber BDD track → Allure Report<br/>48 state feature files, 8 regions<br/>Step definitions · Hooks<br/>Runners: Master · Latest · NewEngland · SouthAtlantic"]
+  end
+  LB2["LAYER 2<br/>BUSINESS LOGIC<br/>Page Object Model"]
+  block:B2:3
+    columns 3
+    P1["Page1WelcomePage<br/>landing · GoToCountyExplorer"]
+    P2["Page2CountyExpolorerPage<br/>select state · counties · FIPS"]
+    P3["Page3CountyInfo<br/>county site · REST / CDP check"]
+  end
+  LB3["LAYER 3<br/>CORE LIBRARY<br/>reusable, test-independent"]
+  block:B3:3
+    columns 4
+    C1["Driver & Configuration<br/>BaseTest · ConfigReader<br/>Local / Grid / Docker switch"]
+    C2["Data Readers<br/>Excel · JSON · JDBC<br/>suite params"]
+    C3["Reporting<br/>Listeners · ExternalReport<br/>State summary · failure categories"]
+    C4["Resilience<br/>RetryFailedTest<br/>Screenshots · Hooks"]
+  end
+  LB4["LAYER 4<br/>ADAPTERS<br/>Test Adaptation"]
+  block:B4:3
+    columns 5
+    A1["Selenium WebDriver<br/>Chrome · Firefox · Edge"]
+    A2["REST Assured<br/>HTTP link check"]
+    A3["Chrome DevTools<br/>CDP link check"]
+    A4["JDBC · MySQL"]
+    A5["Apache POI · Jackson<br/>Excel / JSON"]
+  end
+  LB5["EXECUTION<br/>ENVIRONMENTS"]
+  ENV["Local · Selenium Grid · Docker Compose · ☁️ Cloud (GitHub Actions)"]:3
+  LB6["TARGET"]
+  SUT["🎯 System Under Test: explorer.naco.org + ~3,000 county websites"]:3
+  style LB1 fill:#7c3aed,color:#fff,stroke:#7c3aed
+  style LB2 fill:#0ea5e9,color:#fff,stroke:#0ea5e9
+  style LB3 fill:#10b981,color:#fff,stroke:#10b981
+  style LB4 fill:#f59e0b,color:#fff,stroke:#f59e0b
+  style LB5 fill:#0f172a,color:#fff
+  style LB6 fill:#4f46e5,color:#fff
+  style ENV fill:#0f172a,color:#fff
+  style SUT fill:#4f46e5,color:#fff
+  style B1 fill:#f5f3ff,stroke:#7c3aed
+  style B2 fill:#eff6ff,stroke:#0ea5e9
+  style B3 fill:#ecfdf5,stroke:#10b981
+  style B4 fill:#fff7ed,stroke:#f59e0b
+```
 
 | Layer | Contents | gTAA mapping |
 |---|---|---|
@@ -75,10 +124,9 @@ flowchart LR
     B --> C[Page Objects]
     C --> D[Selenium: read counties + FIPS]
     D --> E{Link check}
-    E -->|REST| F[REST Assured HEAD/GET]
+    E -->|REST| F[REST Assured GET<br/>+ HTTP fallback]
     E -->|CDP| G[Chrome DevTools]
-    E -->|Hybrid| H[REST then browser fallback]
-    F & G & H --> I[Assert HTTP 200]
+    F & G --> I[Assert HTTP 200]
     I --> J[Extent / Allure report + screenshots]
 ```
 
@@ -151,7 +199,7 @@ selenium-restapi-qa-framework/
 │           └── naco/CucumberFeature/ # 48 state feature files, 8 regions
 ├── testng.xml · testng-firefox.xml · testng-cdp.xml
 ├── USA_State.xlsx                   # Excel test data
-├── docs/                            # architecture.svg, HOW_TO_RUN.md
+├── docs/                            # HOW_TO_RUN.md
 ├── Dockerfile · docker-compose.yml · docker-entrypoint.sh
 ├── .github/workflows/selenium-grid.yml
 └── pom.xml
@@ -183,7 +231,7 @@ Every setting is resolved in this order: **environment variable → `-D` command
 | Browser | `-Dbrowser` | `BROWSER` | `chrome` |
 | Run on Grid | `-DrunOnGrid` | `RUN_ON_GRID` | `true` |
 | Grid URL | `-DhubUrl` | `SELENIUM_HUB_URL` | `http://localhost:4444/wd/hub` |
-| Link check method | `-DlinkCheck` | `LINK_CHECK` | `hybrid` |
+| Link check method (`cdp` or anything else for REST) | `-DlinkCheck` | `LINK_CHECK` | REST Assured |
 | Pinned browser version | `-DbrowserVersion` | `BROWSER_VERSION` | latest |
 | Base URL | `-DbaseUrl` | `BASE_URL` | `https://explorer.naco.org` |
 | DB URL / user / password | `-DdbUrl` `-DdbUser` `-DdbPassword` | `DB_URL` `DB_USER` `DB_PASSWORD` | local MySQL |
