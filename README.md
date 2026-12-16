@@ -2,7 +2,7 @@
 
 # 🎯 Selenium + REST API QA Automation Framework
 
-### One project · many testing approaches · built to show the full range of a QA automation engineer's skills
+### Multi-approach UI & API test automation framework built on a shared Page Object core
 
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
 ![Selenium](https://img.shields.io/badge/Selenium-4.43-43B02A?logo=selenium&logoColor=white)
@@ -36,7 +36,8 @@ It combines **UI automation** (Selenium), **API / link validation** (REST Assure
 
 ## 🎨 Why this project is intentionally multi-approach
 
-This is a portfolio project, so I built it to show that I can do **each of these approaches and make them all work**: build them, run them, and compare them side by side in one codebase.
+Designed as a reference architecture to implement and compare multiple test designs, data sources, and execution environments on top of a single shared Page Object core. Here, I also tried nested data-driving: the first level comes from MySQL, Excel, or JSON, and the second level collects FIPS codes and data-drives link validation through REST API.
+This style of data-driving is commonly avoided in real-time projects due to heavy load and fluctuating results, yet I gave it a try since this is a portfolio project—and it worked out. Because the framework includes the core structure, data-driven methods, and execution timing, it can also serve as a core layer for pivot testing in other projects. 
 
 | Dimension | Typical project | What this project demonstrates |
 |---|---|---|
@@ -286,7 +287,7 @@ Secrets such as `MYSQL_ROOT_PASSWORD` are stored in **GitHub repository secrets*
 | 🧪 TestNG parallel execution + Extent report | <https://youtu.be/w9bJIOvSb-0> |
 | 🥒 Cucumber (JUnit) execution + Allure report | <https://youtu.be/gN-vjj1KcRU> |
 | 🐳 Docker + Selenium Grid execution | <https://youtu.be/1LFiWLF-zBs> |
-| 🎥 *(add title here, for example: GitHub Actions CI/CD run)* | **`<ADD YOUR VIDEO LINK HERE>`** |
+
 
 ---
 
