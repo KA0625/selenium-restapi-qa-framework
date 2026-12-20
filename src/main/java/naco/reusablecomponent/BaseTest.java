@@ -60,6 +60,7 @@ public class BaseTest {
                     options.addArguments("--dns-prefetch-disable");
                     options.addArguments("--ignore-certificate-errors");
                     options.addArguments("--disable-dev-shm-usage");
+                    
                     if (config.getBrowserVersion() != null) {
                     	                        options.setBrowserVersion(config.getBrowserVersion());
                     	                  }

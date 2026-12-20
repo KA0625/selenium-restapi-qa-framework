@@ -1,35 +1,29 @@
 package naco.testcases;
 
-import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import naco.datadriven.DataBaseReader;
 import naco.pageobject.Page2CountyExpolorerPage;
-import naco.pageobject.Page3CountyInfo;
 import naco.reusablecomponent.BaseTest;
-import naco.reusablecomponent.listeners.Listeners;
+import naco.testcases.validation.CountyWebsiteCheck;
 
 public class TC_3MidWest_EastNorth_CountyWebsiteValidation extends BaseTest {
 	Page2CountyExpolorerPage p2;
-	Page3CountyInfo p3;
-
-	
 
 	@DataProvider(name = "MidWestCountyFipsData", parallel = true)
 	public Object[][] countyFipsProvider() throws SQLException {
 
 		p2 = p1.GoToCountyExplorer();
 		p2.toggleclick();
-		//'IL', 'IN', 'MI', 'OH', 'WI'
-		 String EastNorthQuery = "SELECT StateCode FROM USA WHERE StateCode IN ('WI','OH')";
-		    List<String> states = DataBaseReader.getDatafromDB(EastNorthQuery);
+		// 'IL', 'IN', 'MI', 'OH', 'WI'
+		String EastNorthQuery = "SELECT StateCode FROM USA WHERE StateCode IN ('WI','OH')";
+		List<String> states = DataBaseReader.getDatafromDB(EastNorthQuery);
 		List<Object[]> allCountyRows = new ArrayList<>();
 		for (String stateCode : states) {
 			p2.selectstate(stateCode);
@@ -48,37 +42,8 @@ public class TC_3MidWest_EastNorth_CountyWebsiteValidation extends BaseTest {
 	}
 
 	@Test(dataProvider = "MidWestCountyFipsData")
-	public void validateCounty(String statecode, String countyName, String fips) throws IOException {
-
-		p3 = new Page3CountyInfo(driver);
-		Map<String, String> websiteMap = p3.getCountyInfo(Map.of(countyName, fips));
-		String website = websiteMap.get(countyName);
-		int status = p3.getLinkStatus(website);
-		//int status=   p3.getStatusHybrid(website);
-		Listeners.test.get().info("Validating: " + countyName + " | URL: " + website);
-		Assert.assertNotNull(website, "FAIL: Website link is NULL for county: " + countyName);
-		Assert.assertFalse(website.isEmpty(), "FAIL: Website link is EMPTY for county: " + countyName);
-
-		try {
-			Assert.assertEquals(status, 200, "HTTP Status " + status + " for " + website);
-		} catch (Throwable t) {
-
-			driver.get(website);
-			String path = getScreenshot("FAIL_" + countyName, driver);
-			Listeners.test.get().addScreenCaptureFromPath(path, "Failure Screenshot: " + t.getMessage());
-			// Custom classification
-	        if (status == 503) {
-	            throw new AssertionError("Website Down: " + website);
-	        } else if (status == 408) {
-	            throw new AssertionError("Timeout loading: " + website);
-	        } else if (status == -1) {
-	            throw new AssertionError("No Response / Unknown Error for: " + website);
-	        } else {
-	            throw new AssertionError("Unexpected HTTP Status " + status + " for: " + website);
-	        }
-
+	public void validateCounty(String statecode, String countyName, String fips) {
+		// NACO API -> found -> website -> website status; fails with a labelled message
+		new CountyWebsiteCheck().verify(countyName, fips);
 	}
-	}
-
 }
-

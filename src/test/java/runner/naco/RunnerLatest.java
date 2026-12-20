@@ -8,9 +8,9 @@ import io.cucumber.junit.CucumberOptions;
 @CucumberOptions(
 	    features = {
 	        "src/test/resources/naco/CucumberFeature/MidWestWestCentral/County_SD.feature",
-	        "src/test/resources/naco/CucumberFeature/MidWestEastCentral/County_IN.feature",
+	        
 	        "src/test/resources/naco/CucumberFeature/Mountain/County_ID.feature",
-	        "src/test/resources/naco/CucumberFeature/SouthCentral/County_TX.feature",
+	        
 	        "src/test/resources/naco/CucumberFeature/Pacific/County_AK.feature",
 	        "src/test/resources/naco/CucumberFeature/SouthAtlantic/County_SC.feature",
 	        "src/test/resources/naco/CucumberFeature/SouthCentral/County_OK.feature"

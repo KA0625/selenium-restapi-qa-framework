@@ -31,31 +31,7 @@ public class TC1_ValidateCountyNos extends BaseTest{
 		Assert.assertEquals(p2.ILcountysize(), 102);
 		
 	}
-/*	@DataProvider(name="excel")
-	public Object[][] getExcelData() throws IOException {
-	    ExcelReader reader = new ExcelReader();
-	    return reader.getExcelDatatc1();   // call method from ExcelReader
-	}
 
-	@Test( dependsOnMethods="findcounty",dataProvider="excel")
-		public void StateCountyValidateExcel(String statename,String state)
-		{
-		
-			
-			p2.selectstate(state);	
-			int Count = p2.countysize(state,statename);
-
-		    if (Count == 0) {
-		        Assert.fail("County count returned 0 for state: " + state);
-		    }
-		    else
-		    {
-		    	System.out.println(state+ "the state " + statename +" have "+ Count +" counties");
-		    }
-			
-			
-			
-	}*/
 	@DataProvider(name="jsondata")
 	public Object[][] getjsonData() throws IOException {
 	    JsonReader reader = new JsonReader();

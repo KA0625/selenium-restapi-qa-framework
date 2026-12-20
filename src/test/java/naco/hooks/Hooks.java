@@ -1,9 +1,8 @@
 package naco.hooks;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.Duration;
+import java.util.Arrays;
 
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
@@ -14,6 +13,7 @@ import org.openqa.selenium.edge.EdgeDriver;
 import org.openqa.selenium.firefox.FirefoxDriver;
 
 import io.cucumber.java.After;
+import io.cucumber.java.AfterAll;
 import io.cucumber.java.Before;
 import io.cucumber.java.Scenario;
 import io.github.bonigarcia.wdm.WebDriverManager;
@@ -23,81 +23,81 @@ import naco.reusablecomponent.ConfigReader;
 
 public class Hooks {
 
-    public WebDriver driver;
-    public ConfigReader config;
-    public Page1WelcomePage p1;
+    private static WebDriver driver;
 
-    // Scenario-level data (no static contamination)
-    public List<String> stateCodes;
-    public static List<Object[]> dynamicData;
+    /** County website checked in the current scenario (set by the step definition). */
+    public String website;
 
     @Before
-    public void launchApplication() throws IOException {
-
-        // Reset scenario data
-        stateCodes = new ArrayList<>();
-        dynamicData = new ArrayList<>();
-
-        config = new ConfigReader();
-        driver = initializeDriver(config.getBrowser());
-
-        p1 = new Page1WelcomePage(driver);
-
-        driver.get(config.getBaseUrl());
+    public void resetScenario() {
+        website = null;
     }
 
-    public WebDriver initializeDriver(String browserName) throws IOException {
+    @After
+    public void screenshotOnFailure(Scenario scenario) {
+        if (!scenario.isFailed()) {
+            return;
+        }
+        try {
+            if (website != null) {
+                getDriver();                         // opens the browser if it is not open yet
+                try {
+                    driver.get(website);
+                } catch (Exception navigationError) {
+                    // error pages (DNS failure, timeout) can still be captured
+                }
+            } else if (driver == null) {
+                return;                              // failed before any page or website (e.g. database)
+            }
+            byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
+            Allure.addAttachment("Failed_Screenshot_" + scenario.getName(), "image/png",
+                    new ByteArrayInputStream(screenshot), "png");
+        } catch (Exception e) {
+            System.err.println("Could not take screenshot: " + e.getMessage());
+        }
+    }
 
+    @AfterAll
+    public static void closeBrowser() {
+        if (driver != null) {
+            driver.quit();
+            driver = null;
+        }
+    }
+
+    /** Opens the NACO explorer home page and returns its page object. */
+    public Page1WelcomePage openExplorer() {
+        getDriver().get(new ConfigReader().getBaseUrl());
+        return new Page1WelcomePage(driver);
+    }
+
+    /** The browser, opened on first use. */
+    public static WebDriver getDriver() {
+        if (driver == null) {
+            driver = initializeDriver(new ConfigReader().getBrowser());
+            driver.manage().window().maximize();
+            driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(30));
+        }
+        return driver;
+    }
+
+    private static WebDriver initializeDriver(String browserName) {
         if (browserName.equalsIgnoreCase("chrome")) {
-
             WebDriverManager.chromedriver().setup();
             ChromeOptions options = new ChromeOptions();
             options.setAcceptInsecureCerts(true);
-			options.addArguments("--ignore-certificate-errors");
-			options.addArguments("--allow-insecure-localhost");
-            options.setExperimentalOption("excludeSwitches",
-                    java.util.Arrays.asList("enable-logging", "enable-automation"));
+            options.addArguments("--ignore-certificate-errors");
+            options.addArguments("--allow-insecure-localhost");
+            options.setExperimentalOption("excludeSwitches", Arrays.asList("enable-logging", "enable-automation"));
             options.setExperimentalOption("useAutomationExtension", false);
-
             return new ChromeDriver(options);
-
         } else if (browserName.equalsIgnoreCase("firefox")) {
-
             WebDriverManager.firefoxdriver().setup();
             return new FirefoxDriver();
-
         } else if (browserName.equalsIgnoreCase("edge")) {
-
             WebDriverManager.edgedriver().setup();
             return new EdgeDriver();
-
-        } else {
-            throw new RuntimeException("Invalid browser name in config.properties: " + browserName);
         }
-    }
-
-    public void takeScreenshot(String name) {
-        if (driver != null) {
-            byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
-            Allure.addAttachment(name, new ByteArrayInputStream(screenshot));
-        }
-    }
-
-
-    @After
-    public void teardown(Scenario scenario) {
-
-        try {
-            if (scenario.isFailed() && driver != null) {
-                byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
-                scenario.attach(screenshot, "image/png", "Failed_Screenshot_" + scenario.getName());
-            }
-        } catch (Exception e) {
-            System.err.println("Could not take screenshot: " + e.getMessage());
-        } finally {
-            if (driver != null) {
-                driver.quit();
-            }
-        }
+        throw new RuntimeException("Invalid browser name in global.properties: " + browserName);
     }
 }

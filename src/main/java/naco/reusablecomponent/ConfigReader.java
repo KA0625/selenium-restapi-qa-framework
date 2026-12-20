@@ -46,12 +46,7 @@ public class ConfigReader {
     	    }
     	
     	   
-    	    public String getLinkCheck() {
-    	        String env = System.getenv("LINK_CHECK");
-    	        String sys = System.getProperty("linkCheck");
-    	        return env != null ? env : (sys != null ? sys : prop.getProperty("linkCheck", "hybrid"));
-    	    }
-    	
+    	 
 
     
     public String getDbUrl() {

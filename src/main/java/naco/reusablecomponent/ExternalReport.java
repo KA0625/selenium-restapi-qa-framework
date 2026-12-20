@@ -19,11 +19,7 @@ public class ExternalReport {
     	        }
     	    }
 
-    	    /**
-    	     * Report file name without extension: named after the suite xml that was run
-    	     * (testng.xml -> testng.html, testng-firefox.xml -> testng-firefox.html).
-    	     * Can be overridden with env REPORT_NAME or -DreportName.
-    	     */
+    	   
     	    public static synchronized String getReportName() {
     	        String name = System.getenv("REPORT_NAME");
     	        if (name == null || name.isEmpty()) {
@@ -58,7 +54,7 @@ public class ExternalReport {
     	            ConfigReader config = new ConfigReader();
     	            extent.setSystemInfo("Tester", "Athirai");
     	            extent.setSystemInfo("Browser", config.getBrowser());
-    	            extent.setSystemInfo("Link check", config.getLinkCheck());
+    	          
     	            if (config.getBrowserVersion() != null) {
     	                extent.setSystemInfo("Pinned browser version", config.getBrowserVersion());
     	            }
@@ -69,41 +65,4 @@ public class ExternalReport {
     	}
     
 
-     /*   if (extent == null) {
 
-            // Read report name from environment variable first
-            String reportName = System.getenv("REPORT_NAME");
-            if (reportName == null || reportName.isEmpty()) {
-                reportName = System.getProperty("reportName", "TestngExtentReport");
-            }
-
-            String path = System.getProperty("user.dir") + "/test-output/" + reportName + ".html";
-
-            ExtentSparkReporter reporter = new ExtentSparkReporter(path);
-            reporter.config().setReportName("Automation NACO county result");
-            reporter.config().setDocumentTitle("TestResult");
-            reporter.config().setTimelineEnabled(true);
-            reporter.config().setTheme(Theme.STANDARD);
-
-            extent = new ExtentReports();
-            extent.attachReporter(reporter);
-
-            // Read browser from environment variable first
-            String browser = System.getenv("BROWSER");
-            if (browser == null || browser.isEmpty()) {
-                browser = System.getProperty("browser", "unknown");
-            }
-
-            extent.setSystemInfo("Tester", "Athirai");
-            extent.setSystemInfo("Browser", browser);
-        }
-
-        return extent;
-    }
-}
-
-	
-	
-//  String path = System.getProperty("user.dir")+"/Extentreports/index.html";
-	
-*/

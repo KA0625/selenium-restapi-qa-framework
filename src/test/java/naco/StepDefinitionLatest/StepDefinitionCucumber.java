@@ -1,99 +1,104 @@
 package naco.StepDefinitionLatest;
 
-import java.io.IOException;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
-import java.time.Duration;
-import java.util.Map;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
-import org.junit.Assert;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import io.cucumber.java.en.And;
 import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import io.restassured.RestAssured;
+import io.qameta.allure.Allure;
+import io.restassured.response.Response;
+import naco.api.RestApiCounty;
 import naco.datadriven.DataBaseReader;
 import naco.hooks.Hooks;
-//import naco.pageobject.Page1WelcomePage;
 import naco.pageobject.Page2CountyExpolorerPage;
-import naco.pageobject.Page3CountyInfo;
+import naco.reusablecomponent.listeners.ListenersFailureCategory;
+
 
 public class StepDefinitionCucumber {
 
-    private final Hooks hooks;   // injected by Cucumber via Picocontainer
-    private Page2CountyExpolorerPage p2;
-    private Page3CountyInfo p3;
-    //private Page1WelcomePage p1;
+    private static List<String> stateCodes;                                    
+    private static final Map<String, Map<String, String>> COUNTY_FIPS = new HashMap<>();   // state -> (county -> fips)
 
-    // Picocontainer will inject the same Hooks instance used in @Before/@After
+    private final Hooks hooks;                       // same Hooks instance as @Before/@After (PicoContainer)
+    private final RestApiCounty api = new RestApiCounty();
+
+    private String state;
+    private String countyName;
+    private int status;
+
     public StepDefinitionCucumber(Hooks hooks) {
         this.hooks = hooks;
     }
 
     @Given("User fetches state codes from database")
     public void fetch_state_codes() throws Exception {
-        hooks.stateCodes.addAll(DataBaseReader.getDatafromDB("SELECT StateCode FROM USA"));
-    }
-
-    @And("User navigates to County Explorer page")
-    public void navigate_to_page() throws IOException {
-        p2 = hooks.p1.GoToCountyExplorer();
-        p2.toggleclick();
-    }
-
-    @And("User retrieves county and fips for state {string}")
-    public void retrieve_counties(String Code) {
-        p2.selectstate(Code);
-        Map<String, String> fipsMap = p2.getcountyfips(Code);
-
-        for (Map.Entry<String, String> entry : fipsMap.entrySet()) {
-            Hooks.dynamicData.add(new Object[]{
-                    Code,
-                    entry.getKey(),
-                    entry.getValue()
-            });
+        if (stateCodes == null) {
+            stateCodes = DataBaseReader.getDatafromDB("SELECT StateCode FROM USA");
         }
+        assertFalse("No state codes found in the database", stateCodes.isEmpty());
     }
 
-    @When("User validates website for county {string} with fips {string}")
-    public void validate_website(String countyName, String fips) throws Exception {
-        p3 = new Page3CountyInfo(hooks.driver);
-        Map<String, String> countyData = Map.of(countyName, fips);
-        Map<String, String> websiteMap = p3.getCountyInfo(countyData);
-        String website = websiteMap.get(countyName);
+    @And("User retrieves county and fips for state {string} from County Explorer page")
+    public void retrieve_counties(String stateCode) {
+        state = stateCode;
+        assertTrue("State " + stateCode + " is not in the database", stateCodes.contains(stateCode));
+        if (!COUNTY_FIPS.containsKey(stateCode)) {
+            Page2CountyExpolorerPage p2 = hooks.openExplorer().GoToCountyExplorer();
+            p2.toggleclick();
+            p2.selectstate(stateCode);
+            COUNTY_FIPS.put(stateCode, p2.getcountyfips(stateCode));
+        }
+        assertFalse("No counties found on the page for " + stateCode, COUNTY_FIPS.get(stateCode).isEmpty());
+    }
 
-        if (website == null || website.isEmpty()) {
-            hooks.takeScreenshot("NULL_URL_" + countyName);
-            throw new AssertionError("CRITICAL FAILURE: Website URL is NULL or empty for " + countyName);
+    @When("User validates website for county {string}")
+    public void validate_website(String countyName) {
+        this.countyName = countyName;
+
+        // 0. fips for this county, read from the County Explorer page
+        String fips = COUNTY_FIPS.get(state).get(countyName);
+        if (fips == null) {
+            fail(ListenersFailureCategory.NACO_INTEGRATION_ERROR.label() + ": " + countyName + " is not on the County Explorer page");
         }
 
+        // 1. NACO lookup: no response or county not found -> NACO Integration Error
+        Response response = null;
+        boolean found;
         try {
-            hooks.driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(45));
-            hooks.driver.get(website);
-        } catch (Throwable t) {
-            hooks.takeScreenshot("NAV_ERROR_" + countyName);
-            Assert.fail("FAILED: Navigation error for " + countyName + " | " + t.getMessage());
+            response = api.getCounty(fips);
+            found = api.isFound(response);
+        } catch (Exception e) {
+            found = false;
+        }
+        if (!found) {
+            fail(ListenersFailureCategory.NACO_INTEGRATION_ERROR.label() + ": " + countyName);
         }
 
-        int status = -1;
-        try {
-            status = RestAssured.given()
-                    .relaxedHTTPSValidation()
-                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-                    .when().head(website)
-                    .then().extract().statusCode();
-        } catch (Throwable t) {
-            hooks.takeScreenshot("REQUEST_CRASH_" + countyName);
-            Assert.fail("FAILED: RestAssured could not connect to " + website + " | " + t.getMessage());
+        // 2. Website link from the NACO JSON: empty -> Website Link Absent
+        String website = api.getWebsite(response);
+        if (website == null || website.isBlank()) {
+            fail(ListenersFailureCategory.WEBSITE_LINK_ABSENT.label() + ": " + countyName);
         }
+        hooks.website = website;                     // used by @After for the failure screenshot
 
+        // 3. Status code of the govt website: anything but 200 fails with its category
+        status = api.getWebsiteStatus(website);
         System.out.println("County: " + countyName + " | Status: " + status);
-
         if (status != 200) {
-            hooks.takeScreenshot("STATUS_FAIL_" + status + "_" + countyName);
-            Assert.assertEquals("FAILED: Expected 200 but got " + status + " for " + countyName, 200, status);
+            fail(ListenersFailureCategory.fromStatus(status).label() + ": " + countyName
+                    + " | " + website + " | status " + status);
         }
+    }
+
+    @Then("County website should be up")
+    public void county_website_should_be_up() {
+        Allure.step(countyName + " | " + hooks.website + " | status " + status);
     }
 }
