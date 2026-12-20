@@ -86,7 +86,15 @@ jobs:
               ('UT', 'Utah'),
               ('WY', 'Wyoming'),
               ('ID', 'Idaho'),
-              ('TX', 'Texas');
+              ('TX', 'Texas'),
+              ('CO', 'Colorado'),
+              ('NV', 'Nevada'),
+              ('AR', 'Arkansas'),
+              ('IL', 'Illinois'),
+              ('MI', 'Michigan'),
+              ('NC', 'North Carolina'),
+              ('MN', 'Minnesota'),
+              ('MT', 'Montana');
           EOF
 
       - name: Start Selenium Grid (Hub + 6 Chrome Nodes + 5 Firefox Nodes + 3 Edge Nodes)
@@ -102,7 +110,7 @@ jobs:
 
           # Chrome nodes (6)
           for i in 1 2 3 4 5 6; do
-            docker run -d --network grid --name chrome$i \
+            docker run -d --network grid --shm-size=2g --name chrome$i \
               -e SE_EVENT_BUS_HOST=selenium-hub \
               -e SE_EVENT_BUS_PUBLISH_PORT=4442 \
               -e SE_EVENT_BUS_SUBSCRIBE_PORT=4443 \
@@ -111,7 +119,7 @@ jobs:
 
           # Firefox nodes (5)
           for i in 1 2 3 4 5; do
-            docker run -d --network grid --name firefox$i \
+            docker run -d --network grid --shm-size=2g --name firefox$i \
               -e SE_EVENT_BUS_HOST=selenium-hub \
               -e SE_EVENT_BUS_PUBLISH_PORT=4442 \
               -e SE_EVENT_BUS_SUBSCRIBE_PORT=4443 \
@@ -120,7 +128,7 @@ jobs:
 
           # Edge nodes (3)
           for i in 1 2 3; do
-            docker run -d --network grid --name edge$i \
+            docker run -d --network grid --shm-size=2g --name edge$i \
               -e SE_EVENT_BUS_HOST=selenium-hub \
               -e SE_EVENT_BUS_PUBLISH_PORT=4442 \
               -e SE_EVENT_BUS_SUBSCRIBE_PORT=4443 \

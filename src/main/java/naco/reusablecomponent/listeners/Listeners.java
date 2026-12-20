@@ -18,7 +18,8 @@ import com.aventstack.extentreports.Status;
 
 import naco.reusablecomponent.BaseTest;
 import naco.reusablecomponent.ExternalReport;
-
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
 public class Listeners extends BaseTest implements ITestListener, ISuiteListener {
 
     public static ThreadLocal<ExtentTest> test = new ThreadLocal<>();
@@ -153,11 +154,15 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
                     // DNS / timeout error pages can still be captured
                 }
                 String name = Arrays.toString(result.getParameters()).replaceAll("[^A-Za-z0-9._-]+", "_");
-                String path = getScreenshot("FAIL_" + name + "_" + System.currentTimeMillis(), d);
-                test.get().addScreenCaptureFromPath(path, "Failure Screenshot: " + category.label());
+                String base64 = ((TakesScreenshot) d).getScreenshotAs(OutputType.BASE64);
+                test.get().addScreenCaptureFromBase64String(base64, "Failure Screenshot: " + category.label());
+
+               // String name = visibleParams(result).replaceAll("[^A-Za-z0-9._-]+", "_");
+                getScreenshot("FAIL_" + name + "_" + System.currentTimeMillis(), d);   // copy in screenshots/
             } catch (Exception e) {
                 System.err.println("Could not take failure screenshot: " + e.getMessage());
             }
+
         }
     }
 

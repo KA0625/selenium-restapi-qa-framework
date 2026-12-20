@@ -11,8 +11,8 @@ import naco.api.RestApiCounty;
 	    BOTS_BLOCKED("Bots Blocked"),
 	    CLIENT_ERROR("Client Error"),
 	    SERVER_ERROR("Server Error (5xx)"),
-	    NACO_INTEGRATION_ERROR("NACO API Error"),
-	    WEBSITE_LINK_ABSENT("No Website Listed"),
+	    NACO_INTEGRATION_ERROR("NACO Integration error"),
+	    WEBSITE_LINK_ABSENT("Website link absent"),
 	    TEST_FAILURE("Test Failure");     // a failure the test did not label (unexpected error)
 
 	    /** Name of the TestNG result attribute that holds the category of a failed test. */
