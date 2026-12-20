@@ -65,6 +65,43 @@
     </plugins>
   </build>
 
+  <profiles>
+    <!--
+      Cucumber profile: runs the JUnit Cucumber runners instead of a TestNG XML.
+      Usage: mvn test -Pcucumber -Dtest=RunnerKansas
+             mvn test -Pcucumber -Dtest="RunnerKansas,RunnerMichigan"
+      Runners run one after another (the Cucumber Hooks share one browser).
+    -->
+    <profile>
+      <id>cucumber</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <version>3.2.5</version>
+            <configuration>
+              <suiteXmlFiles combine.self="override"/>
+              <includes>
+                <include>runner/naco/Runner*.java</include>
+              </includes>
+              <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
+              <testFailureIgnore>true</testFailureIgnore>
+            </configuration>
+            <dependencies>
+              <!-- TestNG is also on the classpath; force the JUnit 4 provider for the Cucumber runners -->
+              <dependency>
+                <groupId>org.apache.maven.surefire</groupId>
+                <artifactId>surefire-junit4</artifactId>
+                <version>3.2.5</version>
+              </dependency>
+            </dependencies>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+
   <dependencies>
     <!-- Cucumber core -->
     <dependency>
