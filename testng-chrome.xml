@@ -6,7 +6,7 @@
 		<listener class-name="naco.reusablecomponent.listeners.Listeners"></listener>
 	</listeners>
 
-	<test name="SouthAtlantic_json">
+	 <test name="SouthAtlantic_json">
 		<classes>
 			<class name="naco.testcases.TC6_South_JSON_CountyWebsitevalidate" />
 		</classes>
@@ -25,9 +25,9 @@
 			<class
 				name="naco.testcases.TC5_Northeast_Excel_CountyWebsiteValidation" />
 		</classes>
-	</test>
+	</test> 
 
-	<test name="West_prameterized">
+	<test name="Colarado_prameterized">
 		<parameter name="stateList" value="'CO'" />
 		<classes>
 			<class
@@ -43,8 +43,16 @@
 	</test>
 
 
-	<test name="Wt_prameterized">
+	<test name="IOWA_prameterized">
 		<parameter name="stateList" value="'IA'" />
+		<classes>
+			<class
+				name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
+		</classes>
+
+	</test>
+	<test name="Nevada">
+		<parameter name="stateList" value="'NV'" />
 		<classes>
 			<class
 				name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />

@@ -102,7 +102,8 @@ public class BaseTest {
                     driver = new FirefoxDriver();
 
                 } else if (browserName.equalsIgnoreCase("edge")) {
-                    WebDriverManager.edgedriver().setup();
+                    // Selenium Manager uses the cached msedgedriver. WebDriverManager 5.7.0
+                    // still downloads from msedgedriver.azureedge.net, which no longer resolves.
                     driver = new EdgeDriver();
                 } else {
                     throw new IllegalArgumentException("Unsupported browser type: " + browserName);

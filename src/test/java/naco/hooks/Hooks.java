@@ -95,7 +95,8 @@ public class Hooks {
             WebDriverManager.firefoxdriver().setup();
             return new FirefoxDriver();
         } else if (browserName.equalsIgnoreCase("edge")) {
-            WebDriverManager.edgedriver().setup();
+            // Selenium Manager uses the cached msedgedriver. WebDriverManager 5.7.0
+            // still downloads from msedgedriver.azureedge.net, which no longer resolves.
             return new EdgeDriver();
         }
         throw new RuntimeException("Invalid browser name in global.properties: " + browserName);
