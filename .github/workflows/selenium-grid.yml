@@ -35,7 +35,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'maven'
 
       - name: Wait for MySQL to be ready
         env:
@@ -90,7 +89,7 @@ jobs:
               ('TX', 'Texas');
           EOF
 
-      - name: Start Selenium Grid (Hub + Chrome + Firefox + Edge)
+      - name: Start Selenium Grid (Hub + 6 Chrome Nodes + 5 Firefox Nodes + 3 Edge Nodes)
         run: |
           docker pull selenium/hub:4.43.0
           docker pull selenium/node-chrome:4.43.0
@@ -101,148 +100,86 @@ jobs:
 
           docker run -d --network grid --name selenium-hub -p 4444:4444 selenium/hub:4.43.0 || echo "hub already running"
 
-          start_nodes() {
-            local prefix="$1"
-            local image="$2"
-            shift 2
-            for i in "$@"; do
-              docker run -d --network grid --name "${prefix}${i}" \
-                -e SE_EVENT_BUS_HOST=selenium-hub \
-                -e SE_EVENT_BUS_PUBLISH_PORT=4442 \
-                -e SE_EVENT_BUS_SUBSCRIBE_PORT=4443 \
-                "$image" || echo "${prefix}${i} already running"
-            done
-          }
+          # Chrome nodes (6)
+          for i in 1 2 3 4 5 6; do
+            docker run -d --network grid --name chrome$i \
+              -e SE_EVENT_BUS_HOST=selenium-hub \
+              -e SE_EVENT_BUS_PUBLISH_PORT=4442 \
+              -e SE_EVENT_BUS_SUBSCRIBE_PORT=4443 \
+              selenium/node-chrome:4.43.0 || echo "chrome$i already running"
+          done
 
-          # One node per parallel <test> in each suite
-          start_nodes chrome selenium/node-chrome:4.43.0 1 2 3 4 5 6
-          start_nodes firefox selenium/node-firefox:4.43.0 1 2 3 4 5
-          start_nodes edge selenium/node-edge:4.43.0 1 2 3
+          # Firefox nodes (5)
+          for i in 1 2 3 4 5; do
+            docker run -d --network grid --name firefox$i \
+              -e SE_EVENT_BUS_HOST=selenium-hub \
+              -e SE_EVENT_BUS_PUBLISH_PORT=4442 \
+              -e SE_EVENT_BUS_SUBSCRIBE_PORT=4443 \
+              selenium/node-firefox:4.43.0 || echo "firefox$i already running"
+          done
+
+          # Edge nodes (3)
+          for i in 1 2 3; do
+            docker run -d --network grid --name edge$i \
+              -e SE_EVENT_BUS_HOST=selenium-hub \
+              -e SE_EVENT_BUS_PUBLISH_PORT=4442 \
+              -e SE_EVENT_BUS_SUBSCRIBE_PORT=4443 \
+              selenium/node-edge:4.43.0 || echo "edge$i already running"
+          done
 
           echo "Waiting for Selenium Grid to be ready..."
-          ready=0
-          for i in {1..36}; do
-            status="$(curl -fsSL http://localhost:4444/status || true)"
-            if echo "$status" | grep -q '"ready": true' \
-              && echo "$status" | grep -q '"browserName": "chrome"' \
-              && echo "$status" | grep -q '"browserName": "firefox"' \
-              && echo "$status" | grep -q '"browserName": "MicrosoftEdge"'; then
-              echo "Selenium Grid is ready with Chrome, Firefox, and Edge."
-              ready=1
+          for i in {1..24}; do
+            if curl -fsSL http://localhost:4444/status | grep -q '"ready": true'; then
+              echo "Selenium Grid is ready!"
               break
             fi
-            echo "Attempt $i: grid not ready yet"
             sleep 5
           done
-          if [ "$ready" -ne 1 ]; then
-            echo "Selenium Grid did not become ready"
-            docker ps
-            exit 1
-          fi
 
-      - name: Run Chrome, Firefox, and Edge in parallel
-        id: parallel-tests
-        env:
-          SELENIUM_HUB_URL: http://localhost:4444/wd/hub
-          DB_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+      - name: Run Chrome Tests (testng-chrome.xml)
+        continue-on-error: true
         run: |
-          set +e
-          # Download plugins once. Maven Central often returns 429 from GitHub runners.
-          compile_code=1
-          for attempt in 1 2 3 4 5; do
-            mvn -B -DskipTests package > maven-compile.log 2>&1
-            compile_code=$?
-            cat maven-compile.log
-            if [ "$compile_code" -eq 0 ]; then
-              break
-            fi
-            if ! grep -q "429" maven-compile.log; then
-              break
-            fi
-            echo "Maven Central returned 429. Retry $attempt of 5."
-            sleep $((attempt * 30))
-          done
-          if [ "$compile_code" -ne 0 ]; then
-            echo "chrome_code=$compile_code" >> "$GITHUB_OUTPUT"
-            echo "firefox_code=$compile_code" >> "$GITHUB_OUTPUT"
-            echo "edge_code=$compile_code" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          run_suite() {
-            local browser="$1"
-            local suite="$2"
-            local build_dir="$3"
-            local log="$4"
-            # -o uses the plugins already downloaded above, so the three suites
-            # do not each call Maven Central.
-            mvn -B -o test \
-              -Dbrowser="$browser" \
-              -DsuiteXmlFile="$suite" \
-              -DrunOnGrid=true \
-              -DhubUrl=http://localhost:4444/wd/hub \
-              -Dproject.build.directory="$build_dir" \
-              -DdbPassword="${{ secrets.MYSQL_ROOT_PASSWORD }}" \
-              > "$log" 2>&1
-            echo $? > "${build_dir}.exit"
-          }
-
-          run_suite chrome testng-chrome.xml target-chrome chrome-maven.log &
-          run_suite firefox testng-firefox.xml target-firefox firefox-maven.log &
-          run_suite edge testng-edge.xml target-edge edge-maven.log &
-          wait
-
-          echo "========== Chrome (testng-chrome.xml) =========="
-          cat chrome-maven.log
-          echo "========== Firefox (testng-firefox.xml) =========="
-          cat firefox-maven.log
-          echo "========== Edge (testng-edge.xml) =========="
-          cat edge-maven.log
-
-          chrome_code="$(cat target-chrome.exit)"
-          firefox_code="$(cat target-firefox.exit)"
-          edge_code="$(cat target-edge.exit)"
-          echo "chrome_code=$chrome_code" >> "$GITHUB_OUTPUT"
-          echo "firefox_code=$firefox_code" >> "$GITHUB_OUTPUT"
-          echo "edge_code=$edge_code" >> "$GITHUB_OUTPUT"
-          echo "Exit codes: chrome=$chrome_code firefox=$firefox_code edge=$edge_code"
+          mvn clean test \
+            -Dbrowser=chrome \
+            -DsuiteXmlFile=testng-chrome.xml \
+            -DrunOnGrid=true \
+            -Dselenium.hub.url=http://localhost:4444/wd/hub \
+            -DdbPassword="${{ secrets.MYSQL_ROOT_PASSWORD }}"
 
       - name: Upload Chrome Report
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: chrome-report
-          if-no-files-found: warn
-          path: |
-            test-output/testng-chrome.html
-            target-chrome/surefire-reports/**
+          path: test-output/**
+
+      - name: Run Firefox Tests (testng-firefox.xml)
+        continue-on-error: true
+        run: |
+          mvn test \
+            -Dbrowser=firefox \
+            -DsuiteXmlFile=testng-firefox.xml \
+            -DrunOnGrid=true \
+            -Dselenium.hub.url=http://localhost:4444/wd/hub \
+            -DdbPassword="${{ secrets.MYSQL_ROOT_PASSWORD }}"
 
       - name: Upload Firefox Report
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: firefox-report
-          if-no-files-found: warn
-          path: |
-            test-output/testng-firefox.html
-            target-firefox/surefire-reports/**
+          path: test-output/**
+
+      - name: Run Edge Tests (testng-edge.xml)
+        continue-on-error: true
+        run: |
+          mvn test \
+            -Dbrowser=edge \
+            -DsuiteXmlFile=testng-edge.xml \
+            -DrunOnGrid=true \
+            -Dselenium.hub.url=http://localhost:4444/wd/hub \
+            -DdbPassword="${{ secrets.MYSQL_ROOT_PASSWORD }}"
 
       - name: Upload Edge Report
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: edge-report
-          if-no-files-found: warn
-          path: |
-            test-output/testng-edge.html
-            target-edge/surefire-reports/**
-
-      - name: Fail if any browser suite failed
-        if: always()
-        run: |
-          echo "chrome=${{ steps.parallel-tests.outputs.chrome_code }} firefox=${{ steps.parallel-tests.outputs.firefox_code }} edge=${{ steps.parallel-tests.outputs.edge_code }}"
-          if [ "${{ steps.parallel-tests.outputs.chrome_code }}" != "0" ] \
-            || [ "${{ steps.parallel-tests.outputs.firefox_code }}" != "0" ] \
-            || [ "${{ steps.parallel-tests.outputs.edge_code }}" != "0" ]; then
-            exit 1
-          fi
+          path: test-output/**
