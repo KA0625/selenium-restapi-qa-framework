@@ -32,7 +32,7 @@ pipeline {
     stages {
         stage('Clean old results') {
             steps {
-                sh 'rm -rf allure-results'
+                bat 'if exist allure-results rmdir /s /q allure-results'
             }
         }
 
@@ -42,7 +42,7 @@ pipeline {
                     def runners = (params.RUNNER == 'ALL')
                             ? 'RunnerKansas,RunnerNorthDakota,RunnerPennsylvania,RunnerMichigan,RunnerIndiana,RunnerTexas'
                             : params.RUNNER
-                    sh "mvn -B clean test -Pcucumber -Dtest=${runners}"
+                    bat "mvn -B clean test -Pcucumber -Dtest=${runners}"
                 }
             }
         }
@@ -51,7 +51,7 @@ pipeline {
     post {
         always {
             junit allowEmptyResults: true, testResults: 'target/surefire-reports/*.xml'
-            allure commandline: 'Allure', includeProperties: false, results: [[path: 'allure-results']]
+            allure commandline: 'Allure 2.40.0', includeProperties: false, results: [[path: 'allure-results']]
         }
     }
 }

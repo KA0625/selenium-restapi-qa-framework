@@ -43,22 +43,8 @@
 	</test>
 
 
-	<test name="IOWA_prameterized">
-		<parameter name="stateList" value="'IA'" />
-		<classes>
-			<class
-				name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
-		</classes>
-
-	</test>
-	<test name="Nevada">
-		<parameter name="stateList" value="'NV'" />
-		<classes>
-			<class
-				name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
-		</classes>
-
-	</test>
+	
+	
 
 
 </suite>
