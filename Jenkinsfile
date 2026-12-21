@@ -42,7 +42,7 @@ pipeline {
                     def runners = (params.RUNNER == 'ALL')
                             ? 'RunnerKansas,RunnerNorthDakota,RunnerPennsylvania,RunnerMichigan,RunnerIndiana,RunnerTexas'
                             : params.RUNNER
-                    bat "mvn -B clean test -Pcucumber -Dtest=${runners}"
+                    bat "mvn -B clean test -Pcucumber -Dtest=${runners} -Dbrowser=chrome -DrunOnGrid=false"
                 }
             }
         }
