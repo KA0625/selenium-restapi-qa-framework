@@ -20,8 +20,7 @@ pipeline {
     }
 
     environment {
-        DB_PASSWORD = credentials('naco-db-password')   // read by ConfigReader, masked in the log
-    }
+        DB_PASSWORD = credentials('naco-db-password')   
 
     options {
         timestamps()
