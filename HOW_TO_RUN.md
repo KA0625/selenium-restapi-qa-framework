@@ -1,81 +1,125 @@
 # ▶️ How to Run
 
-[← Back to README](../README.md)
+[← Back to README](README.md)
 
-All run modes of the framework in one place. Replace `<your-db-password>` with your own; never commit it.
+All run modes in one place. Replace `<your-db-password>` with your own; never commit it.
 
-**Contents:** [TestNG + Extent](#-1-testng--extent-report) · [CDP link check](#-2-link-check-through-cdp-instead-of-rest) · [Cucumber + Allure](#-3-cucumber--allure-report) · [Selenium Grid](#-4-selenium-grid) · [Docker](#-5-docker--selenium-grid) · [GitHub Actions](#-6-cloud-github-actions)
+**Contents:** [TestNG + Extent](#-1-testng--extent-report) · [Cucumber + Allure](#-2-cucumber--allure-report) · [Selenium Grid](#-3-selenium-grid-testng) · [Docker](#-4-docker--selenium-grid-testng) · [GitHub Actions](#%EF%B8%8F-5-cloud-github-actions-testng) · [Jenkins](#%EF%B8%8F-6-jenkins-cucumber) · [Settings](#-7-settings)
 
 ---
 
 ### 🧪 1. TestNG + Extent report
 
+One suite file per browser. `-DsuiteXmlFile` is required.
+
 ```bash
-# Chrome, parallel, local
-mvn clean test -DsuiteXmlFile=testng.xml -Dbrowser=chrome -DrunOnGrid=false -DdbPassword=<your-db-password>
+# Chrome
+mvn clean test -DsuiteXmlFile=testng-chrome.xml -Dbrowser=chrome -DrunOnGrid=false -DdbPassword=<your-db-password>
 
 # Firefox
-mvn test -DsuiteXmlFile=testng-firefox.xml -Dbrowser=firefox -DrunOnGrid=false -DdbPassword=<your-db-password>
+mvn clean test -DsuiteXmlFile=testng-firefox.xml -Dbrowser=firefox -DrunOnGrid=false -DdbPassword=<your-db-password>
+
+# Edge
+mvn clean test -DsuiteXmlFile=testng-edge.xml -Dbrowser=edge -DrunOnGrid=false -DdbPassword=<your-db-password>
 ```
 
-> Note: `-DsuiteXmlFile` is required, because the pom reads it. Running a bare `mvn test` will fail.
+Report: `test-output/testng-chrome.html` (or `testng-firefox.html` / `testng-edge.html`). The dashboard shows the **State summary** table: each failure label, pass, fail, skipped and time taken per state.
 
-### 🔗 2. Link check through CDP (instead of REST)
+> To run fewer states, comment out `<test>` blocks in the suite file, or change the `stateList` parameter of a TC4 test (for example `'CO'` → `'CO','UT'`).
 
+---
+
+### 🥒 2. Cucumber + Allure report
+
+Cucumber opens a **local browser** and uses the `cucumber` Maven profile, so TestNG classes are not picked up.
+
+Set the DB password once per terminal:
 ```bash
-mvn test -DsuiteXmlFile=testng-cdp.xml -Dbrowser=chrome -DrunOnGrid=false -DlinkCheck=cdp -DbrowserVersion=<your-chrome-major-version> -DdbPassword=<your-db-password>
+export DB_PASSWORD=<your-db-password>
 ```
-CDP runs sequentially, because it uses the shared browser session. It works with Chrome only.
+Windows (Command Prompt): `set DB_PASSWORD=<your-db-password>`
 
-### 🥒 3. Cucumber + Allure report
+**One runner:**
+```bash
+mvn clean test -Pcucumber -Dtest=RunnerKansas
+```
 
-Set the DB password as an environment variable first:
+**Several runners in one build** (they run one after another):
 ```bash
-export DB_PASSWORD=<your-db-password>      # Windows: setx DB_PASSWORD "<your-db-password>"
+mvn clean test -Pcucumber -Dtest=RunnerKansas,RunnerNorthDakota,RunnerPennsylvania,RunnerMichigan
 ```
-Run a runner class (for example `NewEngland`) as JUnit from your IDE, or from Maven:
+
+**Another browser:**
 ```bash
-mvn test-compile exec:java -Dexec.mainClass=io.cucumber.core.cli.Main -Dexec.classpathScope=test \
-  "-Dexec.args=--glue naco.StepDefinitionLatest --glue naco.hooks --plugin pretty src/test/resources/naco/CucumberFeature/NewEngland" \
-  -Dbrowser=chrome -DrunOnGrid=false
+mvn clean test -Pcucumber -Dtest=RunnerIndiana -Dbrowser=firefox
 ```
-Then view the report:
+
+**Check the feature files without opening a browser (dry run):**
+```bash
+mvn test -Pcucumber -Dtest=RunnerKansas -Dcucumber.execution.dry-run=true
+```
+
+Runners: `RunnerIndiana` · `RunnerMichigan` · `RunnerKansas` · `RunnerNorthDakota` · `RunnerPennsylvania` · `RunnerTexas` · `RunnerLatest` (SD, ID, AK, SC, OK).
+
+**From Eclipse / IntelliJ:** right-click a runner class → **Run As → JUnit Test**. Add `DB_PASSWORD` in the run configuration's Environment tab.
+
+**View the report:**
 ```bash
 allure serve allure-results
 ```
-> ⚠️ Allure report generation needs free disk space (about 5 GB for the full run).
+Every county is its own result; failed ones have the website screenshot attached.
 
-### 🌐 4. Selenium Grid
+> ⚠️ `mvn clean` does not delete `allure-results/`. Delete it before a new run if you don't want old results mixed in.
 
-**Standalone** (use a server jar that matches your Selenium version):
+**Add a new state:**
+1. Copy an existing feature file to `src/test/resources/naco/CucumberFeature/<Region>/County_XX.feature`, change the state code, and list the county names under `Examples`.
+2. Copy a runner (for example `RunnerKansas`) to `RunnerXxx` and point `features` at the new file.
+3. Make sure the state code is in the `USA` table.
+
+---
+
+### 🌐 3. Selenium Grid (TestNG)
+
+**Standalone** (use a server jar that matches Selenium 4.43):
 ```bash
 java -jar selenium-server-<version>.jar standalone
-mvn test -DrunOnGrid=true -DhubUrl=http://localhost:4444/wd/hub -Dbrowser=chrome -DsuiteXmlFile=testng.xml -DdbPassword=<your-db-password>
+mvn clean test -DsuiteXmlFile=testng-chrome.xml -Dbrowser=chrome -DrunOnGrid=true -DhubUrl=http://localhost:4444/wd/hub -DdbPassword=<your-db-password>
 ```
 
-**Hub + nodes** (Chrome and Firefox on separate machines):
+**Hub + nodes:**
 ```bash
 java -jar selenium-server-<version>.jar hub
 java -jar selenium-server-<version>.jar node --hub http://<hub-ip>:4444 --port 5555 --driver-implementation chrome  --max-sessions 2
 java -jar selenium-server-<version>.jar node --hub http://<hub-ip>:4444 --port 5556 --driver-implementation firefox --max-sessions 2
+java -jar selenium-server-<version>.jar node --hub http://<hub-ip>:4444 --port 5557 --driver-implementation MicrosoftEdge --max-sessions 2
 
-mvn test -DrunOnGrid=true -DhubUrl=http://<hub-ip>:4444/wd/hub -Dbrowser=firefox -DsuiteXmlFile=testng.xml -DdbPassword=<your-db-password>
+mvn clean test -DsuiteXmlFile=testng-firefox.xml -Dbrowser=firefox -DrunOnGrid=true -DhubUrl=http://<hub-ip>:4444/wd/hub -DdbPassword=<your-db-password>
 ```
-Open <http://localhost:4444/ui/> to watch sessions.
+Open <http://localhost:4444/ui/> to watch the sessions.
 
-### 🐳 5. Docker + Selenium Grid
+---
+
+### 🐳 4. Docker + Selenium Grid (TestNG)
 
 ```bash
 docker compose up -d selenium-hub chrome
-docker compose run --rm -e DOCKER_MAVEN_ARGS="-DsuiteXmlFile=testng.xml -Dbrowser=chrome -DdbPassword=<your-db-password>" test-runner
+docker compose run --rm -e DOCKER_MAVEN_ARGS="-DsuiteXmlFile=testng-chrome.xml -Dbrowser=chrome -DdbPassword=<your-db-password>" test-runner
 docker compose down
 ```
-💡 For a laptop, trim the `<test>` entries in `testng.xml` first. The full suite is heavy.
-💡 Inside the container `localhost` is the container itself. To reach MySQL on your machine, set the DB URL to `host.docker.internal:3306`, or add a MySQL service to the compose file.
+💡 The compose file has a Chrome node only. For Firefox or Edge, add a `selenium/node-firefox` or `selenium/node-edge` service the same way (with `shm_size: 2gb`).
+💡 Inside the container `localhost` is the container itself. To reach MySQL on your machine, add `-DdbUrl=jdbc:mysql://host.docker.internal:3306/naco`.
+💡 Watch the browser live at <http://localhost:7900> (VNC, no password).
 
-### ☁️ 6. Cloud: GitHub Actions
+---
 
-Nothing to run by hand. Every `git push` to `main` (or a manual **Run workflow** click in the Actions tab) starts `.github/workflows/selenium-grid.yml` on a GitHub-hosted runner. It starts MySQL, brings up the Dockerised Selenium Grid, runs the suite and publishes the results.
+### ☁️ 5. Cloud: GitHub Actions (TestNG)
+
+Nothing to run by hand. Every `git push` to `main` (or **Run workflow** in the Actions tab) starts `.github/workflows/selenium-grid.yml`. It:
+
+1. starts MySQL 8 and inserts the state codes into `USA`,
+2. starts a Selenium Grid in Docker: hub + 6 Chrome + 5 Firefox + 3 Edge nodes (`--shm-size=2g`),
+3. runs `testng-chrome.xml`, `testng-firefox.xml` and `testng-edge.xml`,
+4. uploads `chrome-report`, `firefox-report` and `edge-report` (open the run → **Artifacts**).
 
 ```bash
 git add .
@@ -85,3 +129,59 @@ git push
 If the push is rejected because GitHub has newer commits: `git pull --rebase origin main`, then `git push`.
 
 Required repository secret: `MYSQL_ROOT_PASSWORD` (Settings → Secrets and variables → Actions).
+
+---
+
+### 🛠️ 6. Jenkins (Cucumber)
+
+The `Jenkinsfile` in the project root runs the Cucumber runners only. It uses `bat`, so the Jenkins agent is Windows.
+
+**One-time setup**
+
+1. Install Jenkins and open <http://localhost:8080>.
+2. **Plugins** (Manage Jenkins → Plugins): Pipeline, Git, JUnit, Allure, Timestamper.
+3. **Tools** (Manage Jenkins → Tools):
+   - JDK 17
+   - Maven installation named **`Maven3`**
+   - Allure Commandline with the same name the `Jenkinsfile` uses in `allure commandline: '…'`
+4. **Credential** (Manage Jenkins → Credentials → System → Global → Add):
+   - Kind: **Secret text**
+   - Secret: your MySQL password
+   - ID: **`naco-db-password`**
+5. **Job:** New Item → **Pipeline** → Pipeline script from SCM → Git → `https://github.com/KA0625/selenium-restapi-qa-framework.git`, branch `*/main`, script path `Jenkinsfile`.
+
+The Jenkins machine needs MySQL reachable at `localhost:3306` (or set `DB_URL`) and Chrome installed, because Cucumber opens a local browser.
+
+**Run**
+
+1. Open the job → **Build with Parameters**.
+2. Choose `RUNNER`: `RunnerKansas`, `RunnerNorthDakota`, `RunnerPennsylvania`, `RunnerMichigan`, `RunnerIndiana`, `RunnerTexas`, `RunnerLatest`, or `ALL` (the six state runners).
+3. Click **Build**.
+
+The pipeline runs:
+```bash
+mvn -B clean test -Pcucumber -Dtest=<RUNNER> -Dbrowser=chrome -DrunOnGrid=false
+```
+
+**Results:** on the build page, **Test Result** (JUnit, one line per county) and **Allure Report**.
+
+> Jenkins builds what is on GitHub, so push your changes before you build.
+
+---
+
+### 🔧 7. Settings
+
+Each setting is read in this order: **environment variable → `-D` property → `global.properties`**.
+
+| Setting | `-D` property | Env variable | Default |
+|---|---|---|---|
+| Browser | `-Dbrowser` | `BROWSER` | `chrome` |
+| Run on Grid (TestNG only) | `-DrunOnGrid` | `RUN_ON_GRID` | `true` |
+| Grid URL (TestNG only) | `-DhubUrl` | `SELENIUM_HUB_URL` | `http://localhost:4444/wd/hub` |
+| Chrome version (TestNG only) | `-DbrowserVersion` | `BROWSER_VERSION` | latest |
+| Base URL | `-DbaseUrl` | `BASE_URL` | `https://explorer.naco.org` |
+| DB URL | `-DdbUrl` | `DB_URL` | `jdbc:mysql://localhost:3306/naco` |
+| DB user | `-DdbUser` | `DB_USER` | `root` |
+| DB password (required) | `-DdbPassword` | `DB_PASSWORD` | none |
+
+> `mvn test` without `-DsuiteXmlFile` or `-Pcucumber` stops with `testSuiteXmlFiles0 has null value`.
