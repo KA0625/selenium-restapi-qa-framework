@@ -1,9 +1,11 @@
 package naco.reusablecomponent.listeners;
 
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.openqa.selenium.WebDriver;
 import org.testng.ISuite;
@@ -15,9 +17,14 @@ import org.testng.ITestResult;
 import com.aventstack.extentreports.ExtentReports;
 import com.aventstack.extentreports.ExtentTest;
 import com.aventstack.extentreports.Status;
+import com.aventstack.extentreports.model.Log;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import naco.reusablecomponent.BaseTest;
+import naco.reusablecomponent.ConfigReader;
 import naco.reusablecomponent.ExternalReport;
+import naco.reusablecomponent.StateSummary;
+import naco.reusablecomponent.TestResultJson;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 public class Listeners extends BaseTest implements ITestListener, ISuiteListener {
@@ -25,13 +32,9 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
     public static ThreadLocal<ExtentTest> test = new ThreadLocal<>();
     private ExtentReports extent;
 
-    /** One row of the state summary table. */
-    private static class StateRow {
-        int pass, totalFail, skip;
-        long firstStart = Long.MAX_VALUE, lastEnd;
-        final Map<ListenersFailureCategory, Integer> fails = new ConcurrentHashMap<>();
-    }
-    private static final Map<String, StateRow> STATE_ROWS = new ConcurrentHashMap<>();
+    private static final StateSummary SUMMARY = new StateSummary();
+    /** All results of this run; written to test-output/<suite>.json. */
+    private static final List<TestResultJson> RESULTS = new ArrayList<>();
 
     private ExtentReports ext() {
         if (extent == null) {
@@ -59,7 +62,7 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
     @Override
     public void onTestSuccess(ITestResult result) {
         test.get().log(Status.PASS, "Test Passed");
-        recordState(result, "PASS", null);
+        recordResult(result, "PASS", null, null);
     }
 
     @Override
@@ -75,8 +78,8 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
         String message = result.getThrowable() == null ? category.label() : result.getThrowable().getMessage();
         test.get().assignCategory(category.label());   // the only tag: the error category
         test.get().log(Status.FAIL, message);
-        recordState(result, "FAIL", category);
-        attachFailureScreenshot(result, category);
+        String screenshot = attachFailureScreenshot(result, category);
+        recordResult(result, "FAIL", category, screenshot);
     }
 
     @Override
@@ -85,21 +88,23 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
             test.set(ext().createTest(result.getMethod().getMethodName()));
         }
         test.get().log(Status.SKIP, "Test Skipped");
-        recordState(result, "SKIP", null);
+        recordResult(result, "SKIP", null, null);
     }
 
     @Override
     public void onFinish(ITestContext context) {
         ext().flush();
+        writeJson();
     }
 
     /** Runs once after all tests: adds the state summary table to the report dashboard. */
     @Override
     public void onFinish(ISuite suite) {
-        if (!STATE_ROWS.isEmpty()) {
-            ExternalReport.getSparkReporter().config().setJs(summaryScript());
+        if (!SUMMARY.isEmpty()) {
+            ExternalReport.getSparkReporter().config().setJs(SUMMARY.script());
         }
         ext().flush();
+        writeJson();
     }
 
     // ------------------------------------------------------------------ helpers
@@ -118,33 +123,54 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
         return null;
     }
 
-    private void recordState(ITestResult result, String outcome, ListenersFailureCategory category) {
-        String state = stateOf(result);
-        if (state == null) return;
-        STATE_ROWS.compute(state, (k, row) -> {
-            if (row == null) row = new StateRow();
-            if (outcome.equals("PASS")) row.pass++;
-            else if (outcome.equals("SKIP")) row.skip++;
-            else {
-                row.totalFail++;
-                row.fails.merge(category, 1, Integer::sum);
+    /** Adds the finished test to the state summary and to the JSON results. */
+    private void recordResult(ITestResult result, String outcome, ListenersFailureCategory category, String screenshot) {
+        TestResultJson json = new TestResultJson();
+        json.suite = ExternalReport.getReportName();
+        json.browser = new ConfigReader().getBrowser();
+        json.name = test.get().getModel().getName();
+        json.state = stateOf(result);
+        json.status = outcome;
+        json.category = category == null ? null : category.label();
+        json.startTime = result.getStartMillis();
+        json.endTime = result.getEndMillis();
+        json.screenshot = screenshot;
+        for (Log log : test.get().getModel().getLogs()) {
+            TestResultJson.LogLine line = new TestResultJson.LogLine();
+            line.time = log.getTimestamp().getTime();
+            line.status = log.getStatus().name();
+            line.details = log.getDetails();
+            json.logs.add(line);
+        }
+        SUMMARY.add(json);
+        synchronized (RESULTS) {
+            RESULTS.add(json);
+        }
+    }
+
+    private void writeJson() {
+        File file = new File(System.getProperty("user.dir") + "/test-output/" + ExternalReport.getReportName() + ".json");
+        file.getParentFile().mkdirs();
+        synchronized (RESULTS) {
+            try {
+                new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(file, RESULTS);
+            } catch (IOException e) {
+                System.err.println("Could not write JSON results: " + e.getMessage());
             }
-            row.firstStart = Math.min(row.firstStart, result.getStartMillis());
-            row.lastEnd = Math.max(row.lastEnd, result.getEndMillis());
-            return row;
-        });
+        }
     }
 
     /**
      * Opens the failed county website in the test's browser and attaches a screenshot.
      * The browser is shared by the parallel DataProvider rows, so one failure at a time (synchronized).
      * No screenshot when there is no website (NACO API Error, No Website Listed).
+     * Returns the file name in screenshots/, or null.
      */
-    private void attachFailureScreenshot(ITestResult result, ListenersFailureCategory category) {
+    private String attachFailureScreenshot(ITestResult result, ListenersFailureCategory category) {
         Object instance = result.getInstance();
         WebDriver d = (instance instanceof BaseTest) ? ((BaseTest) instance).driver : null;
         Object website = result.getAttribute(ListenersFailureCategory.WEBSITE_ATTRIBUTE);
-        if (d == null || website == null) return;
+        if (d == null || website == null) return null;
 
         synchronized (d) {
             try {
@@ -158,40 +184,13 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
                 test.get().addScreenCaptureFromBase64String(base64, "Failure Screenshot: " + category.label());
 
                // String name = visibleParams(result).replaceAll("[^A-Za-z0-9._-]+", "_");
-                getScreenshot("FAIL_" + name + "_" + System.currentTimeMillis(), d);   // copy in screenshots/
+                return new File(getScreenshot("FAIL_" + name + "_" + System.currentTimeMillis(), d)).getName();   // copy in screenshots/
             } catch (Exception e) {
                 System.err.println("Could not take failure screenshot: " + e.getMessage());
+                return null;
             }
 
         }
     }
 
-    /** Builds the summary table (State | each category | Fail | Pass | Skipped | Time) and the script that shows it. */
-    private String summaryScript() {
-        StringBuilder html = new StringBuilder();
-        html.append("<div class='card' style='margin:15px'><div class='card-header'><h6 class='m-0'>State summary</h6></div>")
-            .append("<div class='card-body p-0'><table class='table table-sm m-0'><thead><tr><th>State</th>");
-        for (ListenersFailureCategory c : ListenersFailureCategory.values()) html.append("<th>").append(c.label()).append("</th>");
-        html.append("<th>Fail</th><th>Pass</th><th>Skipped</th><th>Time taken</th></tr></thead><tbody>");
-
-        for (Map.Entry<String, StateRow> e : new TreeMap<>(STATE_ROWS).entrySet()) {
-            StateRow r = e.getValue();
-            html.append("<tr><td>").append(e.getKey()).append("</td>");
-            for (ListenersFailureCategory c : ListenersFailureCategory.values()) html.append("<td>").append(r.fails.getOrDefault(c, 0)).append("</td>");
-            html.append("<td>").append(r.totalFail).append("</td><td>").append(r.pass).append("</td><td>")
-                .append(r.skip).append("</td><td>").append(duration(r.lastEnd - r.firstStart)).append("</td></tr>");
-        }
-        html.append("</tbody></table></div></div>");
-
-        String js = html.toString().replace("\\", "\\\\").replace("'", "\\'");
-        return "document.addEventListener('DOMContentLoaded', function () {"
-                + " var host = document.querySelector('.dashboard-view') || document.body;"
-                + " var box = document.createElement('div'); box.innerHTML = '" + js + "';"
-                + " host.appendChild(box); });";
-    }
-
-    private static String duration(long millis) {
-        long sec = Math.max(0, millis) / 1000;
-        return (sec / 60) + "m " + (sec % 60) + "s";
-    }
 }

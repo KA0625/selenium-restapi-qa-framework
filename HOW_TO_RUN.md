@@ -114,12 +114,37 @@ docker compose down
 
 ### ☁️ 5. Cloud: GitHub Actions (TestNG)
 
-Nothing to run by hand. Every `git push` to `main` (or **Run workflow** in the Actions tab) starts `.github/workflows/selenium-grid.yml`. It:
+Nothing to run by hand. Every `git push` to `main` (or **Run workflow** in the Actions tab) starts `.github/workflows/selenium-grid.yml`.
+
+**Jobs 1–8: eight VMs at the same time.** Each VM runs one suite file:
+
+| VM | Suite file | Tests |
+|---|---|---|
+| chrome-1 | `testng-chrome-1.xml` | SouthAtlantic_json |
+| chrome-2 | `testng-chrome-2.xml` | MidWest_DB, Colorado |
+| chrome-3 | `testng-chrome-3.xml` | Northeast_excel, MiddleAtlantic_excel |
+| firefox-1 | `testng-firefox-1.xml` | West_excel |
+| firefox-2 | `testng-firefox-2.xml` | MidWest_DB, Montana |
+| firefox-3 | `testng-firefox-3.xml` | South_json, Minnesota |
+| edge-1 | `testng-edge-1.xml` | Illinois, Nevada |
+| edge-2 | `testng-edge-2.xml` | Iowa, Arkansas |
+
+Every VM:
 
 1. starts MySQL 8 and inserts the state codes into `USA`,
-2. starts a Selenium Grid in Docker: hub + 6 Chrome + 5 Firefox + 3 Edge nodes (`--shm-size=2g`),
-3. runs `testng-chrome.xml`, `testng-firefox.xml` and `testng-edge.xml`,
-4. uploads `chrome-report`, `firefox-report` and `edge-report` (open the run → **Artifacts**).
+2. starts a Selenium Grid (`.github/docker-compose-grid.yml`): hub + 2 browser nodes + 2 video recorders,
+3. runs its suite,
+4. uploads `results-<vm>` (JSON + screenshots) and `video-<vm>` (one mp4 per test, kept 14 days).
+
+**Job 9: combined report.** `ReportMerger` reads the 8 JSON files and uploads `extent-report`. Download it (open the run → **Artifacts**), **unzip it**, and open `extent-report.html`. The screenshots are in the `screenshots` folder next to it. The **Device** tab filters by VM. If a VM delivered no results, the dashboard shows for example "7 of 8".
+
+To combine JSON files on your own machine:
+```bash
+mvn -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=naco.reusablecomponent.ReportMerger -Dexec.args="<folder with json files> extent-report"
+```
+
+> The full suites (`testng-chrome.xml`, …) are still used for local, Grid and Docker runs. If you add or change a test there, change the matching `testng-<browser>-<n>.xml` too.
+> To add a VM, add a suite file and a line under `matrix`, and raise the `8` in the merge step.
 
 ```bash
 git add .

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<!-- One GitHub Actions VM runs this file. Up to 2 tests, one browser each. -->
+<suite name="USA_County_Website_chrome-2" parallel="tests" thread-count="2">
+	<listeners>
+		<listener class-name="naco.reusablecomponent.listeners.Listeners" />
+	</listeners>
+
+	<test name="MidWest_DB">
+		<classes>
+			<class name="naco.testcases.TC_3MidWest_EastNorth_CountyWebsiteValidation" />
+		</classes>
+	</test>
+
+	<test name="Colorado_parameterized">
+		<parameter name="stateList" value="'CO'" />
+		<classes>
+			<class name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
+		</classes>
+	</test>
+
+</suite>

@@ -35,18 +35,24 @@ public class ExternalReport {
     	    	        return sparkReporter;
     	    	    }
     	    
+    	    /** HTML reporter with the project's look; also used by ReportMerger. */
+    	    static ExtentSparkReporter newSparkReporter(String path) {
+    	        ExtentSparkReporter reporter = new ExtentSparkReporter(path);
+    	        reporter.config().setReportName("Automation NACO county result");
+    	        reporter.config().setDocumentTitle("TestResult");
+    	        reporter.config().setTimelineEnabled(true);
+    	        reporter.config().setTheme(Theme.STANDARD);
+    	        return reporter;
+    	    }
+
     	    public static ExtentReports getReportObject() {
 
     	        if (extent == null) {
 
     	            String path = System.getProperty("user.dir") + "/test-output/" + getReportName() + ".html";
 
-    	            ExtentSparkReporter reporter = new ExtentSparkReporter(path);
+    	            ExtentSparkReporter reporter = newSparkReporter(path);
     	            sparkReporter = reporter;
-    	            reporter.config().setReportName("Automation NACO county result");
-    	            reporter.config().setDocumentTitle("TestResult");
-    	            reporter.config().setTimelineEnabled(true);
-    	            reporter.config().setTheme(Theme.STANDARD);
 
     	            extent = new ExtentReports();
     	            extent.attachReporter(reporter);

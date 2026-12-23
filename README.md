@@ -62,7 +62,7 @@ This style of data-driving is commonly avoided in real-time projects due to heav
 | 📊 Report | Extent or Allure | **Extent** (TestNG) and **Allure** (Cucumber) |
 | 🖥️ Execution | Local first, then cloud | **Local · Selenium Grid (standalone / hub + nodes) · Docker · ☁️ Cloud · Jenkins** |
 | 🌐 Browsers | Multiple browsers | **Chrome · Firefox · Edge** |
-| 🚀 CI/CD | GitHub Actions | **GitHub Actions** (TestNG on Docker + Selenium Grid, on every push) and **Jenkins** (Cucumber runners) |
+| 🚀 CI/CD | GitHub Actions | **GitHub Actions** (TestNG on 8 parallel VMs with Docker + Selenium Grid, on every push) and **Jenkins** (Cucumber runners) |
 
 > Each approach runs on its own and has its own report, while all of them share one Page Object and REST API core.
 
@@ -162,7 +162,8 @@ flowchart LR
 │   ├── naco/StepDefinitionLatest/ and naco/hooks/   # Cucumber
 │   └── runner/naco/            # Cucumber runners
 ├── src/test/resources/         # Feature files, JSON data, default settings
-├── testng-chrome.xml, testng-firefox.xml, testng-edge.xml
+├── testng-chrome.xml, testng-firefox.xml, testng-edge.xml      # Full suites (local, Grid, Docker)
+├── testng-<browser>-<n>.xml                                    # The same tests split for the 8 GitHub Actions VMs
 ├── Dockerfile, docker-compose.yml
 ├── docs/images/                # Report screenshots
 ├── .github/workflows/          # GitHub Actions
@@ -192,25 +193,23 @@ The `cucumber` Maven profile runs only the Cucumber runners, so TestNG tests are
 | Track | Where | What you get |
 |---|---|---|
 | TestNG | `test-output/testng-chrome.html` (named after the suite) | Results, failure labels, screenshots, and a **summary table with the time taken per state** |
+| TestNG (JSON) | `test-output/testng-chrome.json` | The same results as data; used to combine several runs into one report |
+| GitHub Actions | `extent-report` artifact | One Extent report for all 8 VMs (Device tab = VM), plus a video per test in the `video-*` artifacts |
 | Cucumber | `allure serve allure-results` | One result per county, with a screenshot of the failed website |
 
 ## 🔄 CI/CD
 
-**GitHub Actions** runs the three TestNG suites on every push to `main`.
+**GitHub Actions** splits the TestNG tests over **8 VMs that run at the same time** on every push to `main`. A 9th job combines their JSON results into one Extent report.
 
 ```mermaid
 flowchart LR
-    P[git push to main] --> G[GitHub Actions<br/>ubuntu-latest]
-    G --> M[(MySQL 8 service<br/>USA table seeded)]
-    G --> D[Docker Selenium Grid 4.43<br/>hub + 6 Chrome + 5 Firefox + 3 Edge<br/>shm-size 2g]
-    D --> T1[testng-chrome.xml]
-    D --> T2[testng-firefox.xml]
-    D --> T3[testng-edge.xml]
-    M --> T1 & T2 & T3
-    T1 --> R1[chrome-report]
-    T2 --> R2[firefox-report]
-    T3 --> R3[edge-report]
+    P[git push to main] --> C1[VM chrome-1] & C2[VM chrome-2] & C3[VM chrome-3] & F1[VM firefox-1] & F2[VM firefox-2] & F3[VM firefox-3] & E1[VM edge-1] & E2[VM edge-2]
+    C1 & C2 & C3 & F1 & F2 & F3 & E1 & E2 -->|JSON + screenshots| M[Job 9<br/>ReportMerger]
+    M --> R[extent-report<br/>one report for all browsers]
+    C1 & C2 & C3 & F1 & F2 & F3 & E1 & E2 -->|mp4| V[one video per test]
 ```
+
+Each VM has its own MySQL 8 and its own Docker Selenium Grid (hub + 2 browser nodes + 2 video recorders), and runs at most 2 tests.
 
 **Jenkins** runs the Cucumber runner you choose.
 

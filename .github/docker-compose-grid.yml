@@ -1,0 +1,53 @@
+# Selenium Grid for one GitHub Actions VM: hub + 2 browser nodes, each with its own video recorder.
+# BROWSER   = chrome | firefox | edge
+# VIDEO_DIR = folder on the VM for the .mp4 files
+#
+# One node runs one browser, so every <test> of the suite gets its own video,
+# named after the <test> (BaseTest sends the name to the Grid as "se:name").
+
+x-node: &node
+  image: selenium/node-${BROWSER:?set BROWSER}:4.43.0-20260404
+  shm_size: 2gb
+  depends_on:
+    - selenium-hub
+  environment:
+    - SE_EVENT_BUS_HOST=selenium-hub
+    - SE_EVENT_BUS_PUBLISH_PORT=4442
+    - SE_EVENT_BUS_SUBSCRIBE_PORT=4443
+    # The browser is idle while the REST checks run; do not close it after the default 5 minutes
+    - SE_NODE_SESSION_TIMEOUT=3600
+
+services:
+  selenium-hub:
+    image: selenium/hub:4.43.0-20260404
+    ports:
+      - "4444:4444"
+
+  node1:
+    <<: *node
+  node2:
+    <<: *node
+
+  video1:
+    image: selenium/video:ffmpeg-8.1-20260404
+    depends_on:
+      - node1
+    volumes:
+      - ${VIDEO_DIR:?set VIDEO_DIR}:/videos
+    environment:
+      - DISPLAY_CONTAINER_NAME=node1
+      - SE_NODE_GRID_URL=http://selenium-hub:4444
+      - SE_VIDEO_FILE_NAME=auto
+      - SE_VIDEO_FILE_NAME_SUFFIX=false
+
+  video2:
+    image: selenium/video:ffmpeg-8.1-20260404
+    depends_on:
+      - node2
+    volumes:
+      - ${VIDEO_DIR:?set VIDEO_DIR}:/videos
+    environment:
+      - DISPLAY_CONTAINER_NAME=node2
+      - SE_NODE_GRID_URL=http://selenium-hub:4444
+      - SE_VIDEO_FILE_NAME=auto
+      - SE_VIDEO_FILE_NAME_SUFFIX=false

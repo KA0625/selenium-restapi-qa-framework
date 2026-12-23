@@ -7,8 +7,28 @@ on:
       - main
 
 jobs:
+  # Jobs 1-8: every matrix entry is its own VM. All 8 run at the same time.
   run-tests:
+    name: VM ${{ matrix.browser }}-${{ matrix.part }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false        # one broken VM must not stop the others
+      matrix:
+        include:              # each entry runs testng-<browser>-<part>.xml
+          - { browser: chrome,  part: 1 }
+          - { browser: chrome,  part: 2 }
+          - { browser: chrome,  part: 3 }
+          - { browser: firefox, part: 1 }
+          - { browser: firefox, part: 2 }
+          - { browser: firefox, part: 3 }
+          - { browser: edge,    part: 1 }
+          - { browser: edge,    part: 2 }
+
+    env:
+      BROWSER: ${{ matrix.browser }}
+      SUITE: testng-${{ matrix.browser }}-${{ matrix.part }}
+      VIDEO_DIR: ${{ github.workspace }}/videos
+      COMPOSE_FILE: .github/docker-compose-grid.yml
 
     services:
       mysql:
@@ -97,97 +117,92 @@ jobs:
               ('MT', 'Montana');
           EOF
 
-      - name: Start Selenium Grid (Hub + 6 Chrome Nodes + 5 Firefox Nodes + 3 Edge Nodes)
+      - name: Start Selenium Grid (hub + 2 nodes + 2 video recorders)
         run: |
-          docker pull selenium/hub:4.43.0
-          docker pull selenium/node-chrome:4.43.0
-          docker pull selenium/node-firefox:4.43.0
-          docker pull selenium/node-edge:4.43.0
+          mkdir -p "$VIDEO_DIR" && chmod 777 "$VIDEO_DIR"
+          docker compose up -d --quiet-pull
 
-          docker network create grid || echo "grid network already exists"
-
-          docker run -d --network grid --name selenium-hub -p 4444:4444 selenium/hub:4.43.0 || echo "hub already running"
-
-          # Chrome nodes (6)
-          for i in 1 2 3 4 5 6; do
-            docker run -d --network grid --shm-size=2g --name chrome$i \
-              -e SE_EVENT_BUS_HOST=selenium-hub \
-              -e SE_EVENT_BUS_PUBLISH_PORT=4442 \
-              -e SE_EVENT_BUS_SUBSCRIBE_PORT=4443 \
-              selenium/node-chrome:4.43.0 || echo "chrome$i already running"
-          done
-
-          # Firefox nodes (5)
-          for i in 1 2 3 4 5; do
-            docker run -d --network grid --shm-size=2g --name firefox$i \
-              -e SE_EVENT_BUS_HOST=selenium-hub \
-              -e SE_EVENT_BUS_PUBLISH_PORT=4442 \
-              -e SE_EVENT_BUS_SUBSCRIBE_PORT=4443 \
-              selenium/node-firefox:4.43.0 || echo "firefox$i already running"
-          done
-
-          # Edge nodes (3)
-          for i in 1 2 3; do
-            docker run -d --network grid --shm-size=2g --name edge$i \
-              -e SE_EVENT_BUS_HOST=selenium-hub \
-              -e SE_EVENT_BUS_PUBLISH_PORT=4442 \
-              -e SE_EVENT_BUS_SUBSCRIBE_PORT=4443 \
-              selenium/node-edge:4.43.0 || echo "edge$i already running"
-          done
-
-          echo "Waiting for Selenium Grid to be ready..."
-          for i in {1..24}; do
-            if curl -fsSL http://localhost:4444/status | grep -q '"ready": true'; then
+          echo "Waiting for the Grid and its 2 nodes..."
+          for _ in {1..40}; do
+            if curl -fsS http://localhost:4444/status 2>/dev/null \
+                | jq -e '.value.ready and (.value.nodes | length == 2)' > /dev/null; then
               echo "Selenium Grid is ready!"
-              break
+              exit 0
             fi
-            sleep 5
+            sleep 3
           done
+          echo "Selenium Grid did not start"
+          docker compose logs --tail 50
+          exit 1
 
-      - name: Run Chrome Tests (testng-chrome.xml)
+      # Failed county websites are normal results, so they do not fail the job
+      - name: Run tests
         continue-on-error: true
-        run: |
-          mvn clean test \
-            -Dbrowser=chrome \
-            -DsuiteXmlFile=testng-chrome.xml \
-            -DrunOnGrid=true \
-            -Dselenium.hub.url=http://localhost:4444/wd/hub \
-            -DdbPassword="${{ secrets.MYSQL_ROOT_PASSWORD }}"
+        env:
+          DB_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+        run: mvn -B clean test "-DsuiteXmlFile=$SUITE.xml" "-Dbrowser=$BROWSER" -DrunOnGrid=true
 
-      - name: Upload Chrome Report
+      - name: Stop the Grid (finishes the video files)
+        if: ${{ !cancelled() }}
+        run: docker compose stop -t 60 video1 video2 && docker compose down
+
+      - name: Collect JSON results and screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p results/screenshots
+          cp "test-output/$SUITE.json" results/
+          if [ -d screenshots ]; then cp -r screenshots/. results/screenshots/; fi
+
+      - name: Upload JSON results
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: chrome-report
-          path: test-output/**
+          name: results-${{ matrix.browser }}-${{ matrix.part }}
+          path: results
+          if-no-files-found: error
 
-      - name: Run Firefox Tests (testng-firefox.xml)
-        continue-on-error: true
-        run: |
-          mvn test \
-            -Dbrowser=firefox \
-            -DsuiteXmlFile=testng-firefox.xml \
-            -DrunOnGrid=true \
-            -Dselenium.hub.url=http://localhost:4444/wd/hub \
-            -DdbPassword="${{ secrets.MYSQL_ROOT_PASSWORD }}"
-
-      - name: Upload Firefox Report
+      - name: Upload videos
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: firefox-report
-          path: test-output/**
+          name: video-${{ matrix.browser }}-${{ matrix.part }}
+          path: videos/*.mp4
+          if-no-files-found: warn
+          compression-level: 0    # mp4 is already compressed
+          retention-days: 14
 
-      - name: Run Edge Tests (testng-edge.xml)
-        continue-on-error: true
+  # Job 9: combines the 8 JSON files into one Extent report.
+  merge-report:
+    name: Combined Extent report
+    needs: run-tests
+    if: ${{ !cancelled() }}      # also when a VM failed: report what the others delivered
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Download the JSON results of all VMs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: all-results
+
+      - name: Merge into one Extent report
         run: |
-          mvn test \
-            -Dbrowser=edge \
-            -DsuiteXmlFile=testng-edge.xml \
-            -DrunOnGrid=true \
-            -Dselenium.hub.url=http://localhost:4444/wd/hub \
-            -DdbPassword="${{ secrets.MYSQL_ROOT_PASSWORD }}"
+          mvn -B -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+            -Dexec.mainClass=naco.reusablecomponent.ReportMerger \
+            -Dexec.args="all-results extent-report 8"
 
-      - name: Upload Edge Report
+      - name: Upload combined report
         uses: actions/upload-artifact@v4
         with:
-          name: edge-report
-          path: test-output/**
+          name: extent-report
+          path: extent-report
+          if-no-files-found: error

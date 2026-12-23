@@ -17,3 +17,7 @@ reports/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Combined report and failure screenshots
+extent-report/
+screenshots/

@@ -16,6 +16,7 @@ import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.firefox.FirefoxOptions;
 import org.openqa.selenium.remote.RemoteWebDriver;
 
+import org.testng.ITestContext;
 import org.testng.annotations.AfterTest;
 
 import org.testng.annotations.BeforeTest;
@@ -32,6 +33,8 @@ public class BaseTest {
     public Page1WelcomePage p1;
     public WebDriver driver;
     public ConfigReader config;
+    /** Name of the running <test>; the Grid video recorder uses it as the file name. */
+    private String sessionName = "test";
 
     public WebDriver initializeDriver(String browserName) throws IOException {
 
@@ -65,16 +68,19 @@ public class BaseTest {
                     	                        options.setBrowserVersion(config.getBrowserVersion());
                     	                  }
 
+                    options.setCapability("se:name", sessionName);
                     driver = new RemoteWebDriver(new URL(hubUrl), options);
 
                 } else if (browserName.equalsIgnoreCase("firefox")) {
                     FirefoxOptions options = new FirefoxOptions();
                     options.setAcceptInsecureCerts(true);
+                    options.setCapability("se:name", sessionName);
                     driver = new RemoteWebDriver(new URL(hubUrl), options);
 
                 } else if (browserName.equalsIgnoreCase("edge")) {
                     EdgeOptions options = new EdgeOptions();
                     options.setAcceptInsecureCerts(true);
+                    options.setCapability("se:name", sessionName);
                     driver = new RemoteWebDriver(new URL(hubUrl), options);
                 } else {
                     throw new IllegalArgumentException("Unsupported browser type: " + browserName);
@@ -127,7 +133,8 @@ public class BaseTest {
     }
 
     @BeforeTest(alwaysRun = true)
-    public void launchapplication() throws IOException {
+    public void launchapplication(ITestContext context) throws IOException {
+        sessionName = context.getName();
     	   disableRestAssuredRetries();
         config = new ConfigReader();
         driver = initializeDriver(config.getBrowser());
