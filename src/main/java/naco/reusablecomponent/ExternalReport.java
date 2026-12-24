@@ -35,7 +35,7 @@ public class ExternalReport {
     	    	        return sparkReporter;
     	    	    }
     	    
-    	    /** HTML reporter with the project's look; also used by ReportMerger. */
+    	    /** HTML reporter with the project's look; for the local TestNG runs. */
     	    static ExtentSparkReporter newSparkReporter(String path) {
     	        ExtentSparkReporter reporter = new ExtentSparkReporter(path);
     	        reporter.config().setReportName("Automation NACO county result");

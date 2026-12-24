@@ -59,10 +59,10 @@ This style of data-driving is commonly avoided in real-time projects due to heav
 | 🧪 Test framework | TestNG **or** Cucumber | **TestNG** and **Cucumber (BDD)** |
 | 🗂️ Data-driven source | Usually MySQL | **Excel · JSON · MySQL (JDBC) · suite-XML parameters** |
 | 🔗 Link check | REST API | **REST Assured**, in its own `naco.api` package |
-| 📊 Report | Extent or Allure | **Extent** (TestNG) and **Allure** (Cucumber) |
+| 📊 Report | Extent or Allure | **Extent** (TestNG, local runs) and **Allure** (TestNG on GitHub Actions, and Cucumber) |
 | 🖥️ Execution | Local first, then cloud | **Local · Selenium Grid (standalone / hub + nodes) · Docker · ☁️ Cloud · Jenkins** |
 | 🌐 Browsers | Multiple browsers | **Chrome · Firefox · Edge** |
-| 🚀 CI/CD | GitHub Actions | **GitHub Actions** (TestNG on 8 parallel VMs with Docker + Selenium Grid, on every push) and **Jenkins** (Cucumber runners) |
+| 🚀 CI/CD | GitHub Actions | **GitHub Actions** (TestNG on 10 parallel VMs with Docker + Selenium Grid, on every push) and **Jenkins** (Cucumber runners) |
 
 > Each approach runs on its own and has its own report, while all of them share one Page Object and REST API core.
 
@@ -76,7 +76,7 @@ block-beta
   LB1["LAYER 1<br/>TEST SCRIPTS"]
   block:B1:3
     columns 2
-    T1["🧪 TestNG → Extent Report<br/>TC1 – TC10 · CountyWebsiteCheck<br/>Chrome, Firefox and Edge suites"]
+    T1["🧪 TestNG → Extent (local) / Allure (cloud)<br/>TC1 – TC10 · CountyWebsiteCheck<br/>Chrome, Firefox and Edge suites"]
     T2["🥒 Cucumber → Allure Report<br/>Features · Step definitions · Hooks<br/>One runner per state"]
   end
   LB2["LAYER 2<br/>BUSINESS LOGIC"]
@@ -195,18 +195,18 @@ The `cucumber` Maven profile runs only the Cucumber runners, so TestNG tests are
 |---|---|---|
 | TestNG | `test-output/testng-chrome.html` (named after the suite) | Results, failure labels, response details or a browser screenshot, and a **summary table with the time taken per state** |
 | TestNG (JSON) | `test-output/testng-chrome.json` | The same results as data; used to combine several runs into one report |
-| GitHub Actions | `extent-report` artifact | One Extent report for all 10 VMs (Device tab = VM), plus a video per test in the `video-*` artifacts |
+| GitHub Actions | `allure-report` artifact | One Allure report for all 10 VMs, grouped by failure label, state and browser, plus a video per test in the `video-*` artifacts |
 | Cucumber | `allure serve allure-results` | One result per county, with a screenshot of the failed website |
 
 ## 🔄 CI/CD
 
-**GitHub Actions** splits the TestNG tests over **10 VMs that run at the same time** on every push to `main`. An 11th job combines their JSON results into one Extent report.
+**GitHub Actions** splits the TestNG tests over **10 VMs that run at the same time** on every push to `main`. An 11th job combines their JSON results into one Allure report.
 
 ```mermaid
 flowchart LR
     P[git push to main] --> C1[VM chrome-1] & C2[VM chrome-2] & C3[VM chrome-3] & C4[VM chrome-4] & F1[VM firefox-1] & F2[VM firefox-2] & F3[VM firefox-3] & E1[VM edge-1] & E2[VM edge-2] & E3[VM edge-3]
     C1 & C2 & C3 & C4 & F1 & F2 & F3 & E1 & E2 & E3 -->|JSON with screenshots| M[Job 11<br/>ReportMerger]
-    M --> R[extent-report<br/>one report for all browsers]
+    M --> R[allure-report<br/>one report for all browsers]
     C1 & C2 & C3 & C4 & F1 & F2 & F3 & E1 & E2 & E3 -->|mp4| V[one video per test]
 ```
 

@@ -1,12 +1,14 @@
 package naco.reusablecomponent;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
 import naco.reusablecomponent.listeners.ListenersFailureCategory;
 
-/** The "State summary" table on the Extent dashboard. Used by the listener and by ReportMerger. */
+/** The results per state: a table on the Extent dashboard, and one line per state in the Allure report. */
 public class StateSummary {
 
     /** One row of the table. */
@@ -58,6 +60,22 @@ public class StateSummary {
                 + " var host = document.querySelector('.dashboard-view') || document.body;"
                 + " var box = document.createElement('div'); box.innerHTML = '" + js + "';"
                 + " host.appendChild(box); });";
+    }
+
+    /** State code -> for example "40 pass, 24 fail (Timeout 3, Broken Link 21), 5m 3s". */
+    public synchronized Map<String, String> lines() {
+        Map<String, String> lines = new TreeMap<>();
+        for (Map.Entry<String, StateRow> e : rows.entrySet()) {
+            StateRow r = e.getValue();
+            List<String> fails = new ArrayList<>();
+            for (ListenersFailureCategory c : ListenersFailureCategory.values()) {
+                if (r.fails.containsKey(c.label())) fails.add(c.label() + " " + r.fails.get(c.label()));
+            }
+            lines.put(e.getKey(), r.pass + " pass, " + r.totalFail + " fail"
+                    + (fails.isEmpty() ? "" : " (" + String.join(", ", fails) + ")")
+                    + (r.skip == 0 ? "" : ", " + r.skip + " skipped") + ", " + duration(r.lastEnd - r.firstStart));
+        }
+        return lines;
     }
 
     private static String duration(long millis) {

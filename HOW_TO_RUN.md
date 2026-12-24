@@ -146,14 +146,23 @@ Every VM:
 3. waits for its turn (10 seconds between the VMs, so that they do not all open NACO at once) and runs its suite,
 4. uploads `video-<vm>` (one mp4 per test, kept 14 days) and its JSON results for the merge job.
 
-**Job 11: combined report.** `ReportMerger` combines the 10 JSON files into the only report, `extent-report`, and the JSON uploads of the single VMs are deleted (they stay for one day if a VM failed). Download it (open the run → **Artifacts**), **unzip it**, and open `extent-report.html`. The screenshots are inside the page (base64), so the one HTML file is all you need. The **Device** tab filters by VM. If a VM delivered no results, the dashboard shows for example "9 of 10".
+**Job 11: combined Allure report.** `ReportMerger` turns the 10 JSON files into Allure results, and Allure makes the only report from them, `allure-report`. The JSON uploads of the single VMs are then deleted (they stay for one day if a VM failed). Download the report (open the run → **Artifacts**), **unzip it**, and open `allure-report.html`. The screenshots are inside the page, so the one HTML file is all you need.
 
-To combine JSON files on your own machine:
+| Tab | Shows |
+|---|---|
+| Overview | Pass rate, and under **Environment** (click **Show all**) one line per state: pass, each failure label, time taken. **VMs** shows for example "9 of 10" if a VM delivered no results |
+| Categories | Failure label → state → counties |
+| Suites | State → counties, passed and failed |
+| Behaviors | Browser → VM → counties |
+| Timeline | When each VM ran which state |
+
+To make the same report from JSON files on your own machine (needs the Allure command line; GitHub uses 2.40.0):
 ```bash
-mvn -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=naco.reusablecomponent.ReportMerger -Dexec.args="<folder with json files> extent-report"
+mvn -q clean compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java "-Dexec.mainClass=naco.reusablecomponent.ReportMerger" "-Dexec.args=<folder with json files> target/allure-results"
+allure generate target/allure-results --single-file -o target/allure-report
 ```
 
-> The full suites (`testng-chrome.xml`, …) are still used for local, Grid and Docker runs. If you add or change a test there, change the matching `testng-<browser>-<n>.xml` too.
+> The full suites (`testng-chrome.xml`, …) are still used for local, Grid and Docker runs, which make an Extent report. If you add or change a test there, change the matching `testng-<browser>-<n>.xml` too.
 > To add a VM, add a suite file and a line under `matrix`, and raise the `10` in the merge step.
 
 ```bash

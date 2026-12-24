@@ -178,9 +178,9 @@ jobs:
           compression-level: 0    # mp4 is already compressed
           retention-days: 14
 
-  # Job 11: combines the 10 JSON files into one Extent report.
+  # Job 11: combines the 10 JSON files into one Allure report.
   merge-report:
-    name: Combined Extent report
+    name: Combined Allure report
     needs: run-tests
     if: ${{ !cancelled() }}      # also when a VM failed: report what the others delivered
     runs-on: ubuntu-latest
@@ -204,17 +204,28 @@ jobs:
           pattern: results-*
           path: all-results
 
-      - name: Merge into one Extent report
+      - name: Turn the JSON results into Allure results
         run: |
           mvn -B -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
             -Dexec.mainClass=naco.reusablecomponent.ReportMerger \
-            -Dexec.args="all-results extent-report 10"
+            -Dexec.args="all-results target/allure-results 10"
+
+      # The report is one HTML file with everything inside, also the screenshots
+      - name: Generate the Allure report
+        env:
+          ALLURE_VERSION: 2.40.0      # the same version as in Jenkins
+        run: |
+          curl -fsSL --retry 3 -o allure.zip "https://repo.maven.apache.org/maven2/io/qameta/allure/allure-commandline/$ALLURE_VERSION/allure-commandline-$ALLURE_VERSION.zip"
+          unzip -q allure.zip
+          "allure-$ALLURE_VERSION/bin/allure" generate target/allure-results --single-file --name "NACO county websites" -o target/allure-report
+          mkdir allure-report
+          mv target/allure-report/index.html allure-report/allure-report.html
 
       - name: Upload combined report
         uses: actions/upload-artifact@v4
         with:
-          name: extent-report
-          path: extent-report
+          name: allure-report
+          path: allure-report/allure-report.html
           if-no-files-found: error
 
       # Leaves one report and the videos. Kept for a day when a VM failed, so that VM can be run again

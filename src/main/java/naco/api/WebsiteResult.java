@@ -6,6 +6,9 @@ import java.time.temporal.ChronoUnit;
 /** This class shows what happened when a county website was requested. Shown in the report as the proof of a failed link check. */
 public class WebsiteResult {
 
+    /** How toHtml() begins; ReportMerger finds the details by it. */
+    public static final String HTML_START = "<b>Response details</b>";
+
     /** The link that was requested. */
     public String link;
     /** The last address that was requested; differs from the link after redirects. */
@@ -19,9 +22,9 @@ public class WebsiteResult {
     public int tries;
     public Instant checkedAt;
 
-    /** The details as an HTML table for the Extent report. */
+    /** The details as an HTML table for the reports. */
     public String toHtml() {
-        StringBuilder html = new StringBuilder("<b>Response details</b><table class='table table-sm'>");
+        StringBuilder html = new StringBuilder(HTML_START + "<table class='table table-sm'>");
         row(html, "Link", link);
         if (!link.equals(finalAddress)) {
             row(html, "Redirected to", finalAddress);
