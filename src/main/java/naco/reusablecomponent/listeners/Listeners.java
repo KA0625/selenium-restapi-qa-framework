@@ -1,11 +1,19 @@
 package naco.reusablecomponent.listeners;
 
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+
+import javax.imageio.ImageIO;
 
 import org.openqa.selenium.WebDriver;
 import org.testng.ISuite;
@@ -31,6 +39,9 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
 
     public static ThreadLocal<ExtentTest> test = new ThreadLocal<>();
     private ExtentReports extent;
+
+    /** Limit for opening a failed county website; the NACO pages keep the browser's normal limit. */
+    private static final Duration FAILED_WEBSITE_LIMIT = Duration.ofSeconds(30);
 
     private static final StateSummary SUMMARY = new StateSummary();
     /** All results of this run; written to test-output/<suite>.json. */
@@ -163,34 +174,56 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
     /**
      * Opens the failed county website in the test's browser and attaches a screenshot.
      * The browser is shared by the parallel DataProvider rows, so one failure at a time (synchronized).
-     * No screenshot when there is no website (NACO API Error, No Website Listed).
-     * Returns the file name in screenshots/, or null.
+     * No screenshot when there is no website (NACO API Error, No Website Listed), and none for a Timeout:
+     * the REST check already waited for that site twice, the browser would only wait again.
+     * Returns the image as a base64 data URI, or null. No image file is written.
      */
     private String attachFailureScreenshot(ITestResult result, ListenersFailureCategory category) {
         Object instance = result.getInstance();
         WebDriver d = (instance instanceof BaseTest) ? ((BaseTest) instance).driver : null;
         Object website = result.getAttribute(ListenersFailureCategory.WEBSITE_ATTRIBUTE);
         if (d == null || website == null) return null;
+        if (category == ListenersFailureCategory.TIMEOUT) {
+            test.get().info("No screenshot: the website did not answer in time");
+            return null;
+        }
 
         synchronized (d) {
+            Duration normalLimit = null;
             try {
+                normalLimit = d.manage().timeouts().getPageLoadTimeout();
+                d.manage().timeouts().pageLoadTimeout(FAILED_WEBSITE_LIMIT);
                 try {
                     d.get(website.toString());
                 } catch (Exception pageError) {
                     // DNS / timeout error pages can still be captured
                 }
-                String name = Arrays.toString(result.getParameters()).replaceAll("[^A-Za-z0-9._-]+", "_");
-                String base64 = ((TakesScreenshot) d).getScreenshotAs(OutputType.BASE64);
-                test.get().addScreenCaptureFromBase64String(base64, "Failure Screenshot: " + category.label());
-
-               // String name = visibleParams(result).replaceAll("[^A-Za-z0-9._-]+", "_");
-                return new File(getScreenshot("FAIL_" + name + "_" + System.currentTimeMillis(), d)).getName();   // copy in screenshots/
+                String image = toJpegDataUri(((TakesScreenshot) d).getScreenshotAs(OutputType.BYTES));
+                test.get().addScreenCaptureFromBase64String(image, "Failure Screenshot: " + category.label());
+                return image;
             } catch (Exception e) {
                 System.err.println("Could not take failure screenshot: " + e.getMessage());
                 return null;
+            } finally {
+                if (normalLimit != null) {
+                    try {
+                        d.manage().timeouts().pageLoadTimeout(normalLimit);
+                    } catch (Exception e) {
+                        System.err.println("Could not restore the page load limit: " + e.getMessage());
+                    }
+                }
             }
-
         }
+    }
+
+    /** JPEG is several times smaller than PNG; with hundreds of embedded images the report would not open otherwise. */
+    private static String toJpegDataUri(byte[] png) throws IOException {
+        BufferedImage source = ImageIO.read(new ByteArrayInputStream(png));
+        BufferedImage rgb = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_RGB);   // JPEG has no transparency
+        rgb.createGraphics().drawImage(source, 0, 0, Color.WHITE, null);
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        ImageIO.write(rgb, "jpg", jpeg);
+        return "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg.toByteArray());
     }
 
 }

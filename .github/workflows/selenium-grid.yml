@@ -7,7 +7,7 @@ on:
       - main
 
 jobs:
-  # Jobs 1-8: every matrix entry is its own VM. All 8 run at the same time.
+  # Jobs 1-10: every matrix entry is its own VM. All 10 run at the same time.
   run-tests:
     name: VM ${{ matrix.browser }}-${{ matrix.part }}
     runs-on: ubuntu-latest
@@ -18,11 +18,13 @@ jobs:
           - { browser: chrome,  part: 1 }
           - { browser: chrome,  part: 2 }
           - { browser: chrome,  part: 3 }
+          - { browser: chrome,  part: 4 }
           - { browser: firefox, part: 1 }
           - { browser: firefox, part: 2 }
           - { browser: firefox, part: 3 }
           - { browser: edge,    part: 1 }
           - { browser: edge,    part: 2 }
+          - { browser: edge,    part: 3 }
 
     env:
       BROWSER: ${{ matrix.browser }}
@@ -114,7 +116,13 @@ jobs:
               ('MI', 'Michigan'),
               ('NC', 'North Carolina'),
               ('MN', 'Minnesota'),
-              ('MT', 'Montana');
+              ('MT', 'Montana'),
+              ('LA', 'Louisiana'),
+              ('GA', 'Georgia'),
+              ('NE', 'Nebraska'),
+              ('KY', 'Kentucky'),
+              ('MO', 'Missouri'),
+              ('VA', 'Virginia');
           EOF
 
       - name: Start Selenium Grid (hub + 2 nodes + 2 video recorders)
@@ -135,6 +143,10 @@ jobs:
           docker compose logs --tail 50
           exit 1
 
+      # 10 seconds between the VMs, so that they do not all open the NACO home page at once
+      - name: Wait for this VM's turn
+        run: sleep ${{ strategy.job-index }}0
+
       # Failed county websites are normal results, so they do not fail the job
       - name: Run tests
         continue-on-error: true
@@ -146,20 +158,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: docker compose stop -t 60 video1 video2 && docker compose down
 
-      - name: Collect JSON results and screenshots
-        if: ${{ !cancelled() }}
-        run: |
-          mkdir -p results/screenshots
-          cp "test-output/$SUITE.json" results/
-          if [ -d screenshots ]; then cp -r screenshots/. results/screenshots/; fi
-
+      # Only for the merge job, which deletes it again. The failure screenshots are inside as base64
       - name: Upload JSON results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: results-${{ matrix.browser }}-${{ matrix.part }}
-          path: results
+          path: test-output/${{ env.SUITE }}.json
           if-no-files-found: error
+          retention-days: 1
 
       - name: Upload videos
         if: ${{ !cancelled() }}
@@ -171,12 +178,15 @@ jobs:
           compression-level: 0    # mp4 is already compressed
           retention-days: 14
 
-  # Job 9: combines the 8 JSON files into one Extent report.
+  # Job 11: combines the 10 JSON files into one Extent report.
   merge-report:
     name: Combined Extent report
     needs: run-tests
     if: ${{ !cancelled() }}      # also when a VM failed: report what the others delivered
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write             # to delete the results of the single VMs
 
     steps:
       - name: Checkout repository
@@ -198,7 +208,7 @@ jobs:
         run: |
           mvn -B -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
             -Dexec.mainClass=naco.reusablecomponent.ReportMerger \
-            -Dexec.args="all-results extent-report 8"
+            -Dexec.args="all-results extent-report 10"
 
       - name: Upload combined report
         uses: actions/upload-artifact@v4
@@ -206,3 +216,14 @@ jobs:
           name: extent-report
           path: extent-report
           if-no-files-found: error
+
+      # Leaves one report and the videos. Kept for a day when a VM failed, so that VM can be run again
+      - name: Delete the results of the single VMs
+        if: ${{ needs.run-tests.result == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifacts="repos/$GITHUB_REPOSITORY/actions"
+          gh api --paginate "$artifacts/runs/$GITHUB_RUN_ID/artifacts" \
+              --jq '.artifacts[] | select(.name | startswith("results-")) | .id' |
+            while read -r id; do gh api -X DELETE "$artifacts/artifacts/$id"; done

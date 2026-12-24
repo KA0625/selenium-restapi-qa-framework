@@ -194,19 +194,19 @@ The `cucumber` Maven profile runs only the Cucumber runners, so TestNG tests are
 |---|---|---|
 | TestNG | `test-output/testng-chrome.html` (named after the suite) | Results, failure labels, screenshots, and a **summary table with the time taken per state** |
 | TestNG (JSON) | `test-output/testng-chrome.json` | The same results as data; used to combine several runs into one report |
-| GitHub Actions | `extent-report` artifact | One Extent report for all 8 VMs (Device tab = VM), plus a video per test in the `video-*` artifacts |
+| GitHub Actions | `extent-report` artifact | One Extent report for all 10 VMs (Device tab = VM), plus a video per test in the `video-*` artifacts |
 | Cucumber | `allure serve allure-results` | One result per county, with a screenshot of the failed website |
 
 ## 🔄 CI/CD
 
-**GitHub Actions** splits the TestNG tests over **8 VMs that run at the same time** on every push to `main`. A 9th job combines their JSON results into one Extent report.
+**GitHub Actions** splits the TestNG tests over **10 VMs that run at the same time** on every push to `main`. An 11th job combines their JSON results into one Extent report.
 
 ```mermaid
 flowchart LR
-    P[git push to main] --> C1[VM chrome-1] & C2[VM chrome-2] & C3[VM chrome-3] & F1[VM firefox-1] & F2[VM firefox-2] & F3[VM firefox-3] & E1[VM edge-1] & E2[VM edge-2]
-    C1 & C2 & C3 & F1 & F2 & F3 & E1 & E2 -->|JSON + screenshots| M[Job 9<br/>ReportMerger]
+    P[git push to main] --> C1[VM chrome-1] & C2[VM chrome-2] & C3[VM chrome-3] & C4[VM chrome-4] & F1[VM firefox-1] & F2[VM firefox-2] & F3[VM firefox-3] & E1[VM edge-1] & E2[VM edge-2] & E3[VM edge-3]
+    C1 & C2 & C3 & C4 & F1 & F2 & F3 & E1 & E2 & E3 -->|JSON with screenshots| M[Job 11<br/>ReportMerger]
     M --> R[extent-report<br/>one report for all browsers]
-    C1 & C2 & C3 & F1 & F2 & F3 & E1 & E2 -->|mp4| V[one video per test]
+    C1 & C2 & C3 & C4 & F1 & F2 & F3 & E1 & E2 & E3 -->|mp4| V[one video per test]
 ```
 
 Each VM has its own MySQL 8 and its own Docker Selenium Grid (hub + 2 browser nodes + 2 video recorders), and runs at most 2 tests.

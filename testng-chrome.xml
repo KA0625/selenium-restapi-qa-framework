@@ -47,4 +47,25 @@
 	
 
 
+	<test name="Louisiana_parameterized">
+		<parameter name="stateList" value="'LA'" />
+		<classes>
+			<class name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
+		</classes>
+	</test>
+
+	<test name="Georgia_parameterized">
+		<parameter name="stateList" value="'GA'" />
+		<classes>
+			<class name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
+		</classes>
+	</test>
+
+	<test name="Nebraska_parameterized">
+		<parameter name="stateList" value="'NE'" />
+		<classes>
+			<class name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
+		</classes>
+	</test>
+
 </suite>

@@ -41,6 +41,7 @@ public class ExternalReport {
     	        reporter.config().setReportName("Automation NACO county result");
     	        reporter.config().setDocumentTitle("TestResult");
     	        reporter.config().setTimelineEnabled(true);
+    	        reporter.config().thumbnailForBase64(true);   // show the screenshot, not only a badge
     	        reporter.config().setTheme(Theme.STANDARD);
     	        return reporter;
     	    }

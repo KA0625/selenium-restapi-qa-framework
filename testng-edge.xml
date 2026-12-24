@@ -38,4 +38,25 @@
 
 	</test>
 
+	<test name="Kentucky_parameterized">
+		<parameter name="stateList" value="'KY'" />
+		<classes>
+			<class name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
+		</classes>
+	</test>
+
+	<test name="Missouri_parameterized">
+		<parameter name="stateList" value="'MO'" />
+		<classes>
+			<class name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
+		</classes>
+	</test>
+
+	<test name="Virginia_parameterized">
+		<parameter name="stateList" value="'VA'" />
+		<classes>
+			<class name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
+		</classes>
+	</test>
+
 </suite>

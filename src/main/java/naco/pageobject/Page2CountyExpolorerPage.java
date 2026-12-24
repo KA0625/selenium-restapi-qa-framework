@@ -8,7 +8,6 @@ import java.util.stream.Collectors;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
-import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.support.FindBy;
 import org.openqa.selenium.support.PageFactory;
 
@@ -109,10 +108,8 @@ public class Page2CountyExpolorerPage extends AbstractComponents {
 			//driver.manage().window().maximize();
 			searchbox.click();
 			searchbox.sendKeys(county);
-			waitforWebElementVisible(searchresultlist);
-
-			Actions actions = new Actions(driver);
-			actions.moveToElement(searchresultlist).click().perform();
+			// the list also shows similar names ("Dallas County, TX" for "Dallas County, AL"), so click the exact one
+			clickElementWithText(By.cssSelector("#ce-search-results-list > div"), county);
 			waitforWebElementVisible(countyclosebtn);
 
 		String newurl = driver.getCurrentUrl();

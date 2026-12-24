@@ -2,6 +2,7 @@ package naco.pageobject;
 
 
 
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.FindBy;
@@ -11,6 +12,9 @@ import naco.reusablecomponent.AbstractComponents;
 
 
 public class Page1WelcomePage extends AbstractComponents{
+	/** The NACO page sometimes stays on its loading picture; without it the whole state is lost. */
+	private static final int MAX_ATTEMPTS = 3;
+
 	WebDriver driver;
 	public Page1WelcomePage(WebDriver driver) {
 		super(driver);
@@ -38,7 +42,16 @@ public class Page1WelcomePage extends AbstractComponents{
 	
 	public Page2CountyExpolorerPage GoToCountyExplorer() {
 		
-		waitforWebElementVisible(County);
+		for (int attempt = 1; ; attempt++) {
+			try {
+				waitforWebElementVisible(County);
+				break;
+			} catch (TimeoutException e) {
+				if (attempt == MAX_ATTEMPTS) throw e;
+				System.out.println("NACO home page did not load, attempt " + attempt + " of " + MAX_ATTEMPTS + ". Refreshing.");
+				driver.navigate().refresh();
+			}
+		}
 		waitForClickable(County);
 
 		

@@ -19,7 +19,7 @@ public class TestResultJson {
     public long startTime;
     public long endTime;
     public List<LogLine> logs = new ArrayList<>();
-    /** File name in the screenshots folder, or null. */
+    /** Failure screenshot as a base64 data URI (JPEG), or null. */
     public String screenshot;
 
     public static class LogLine {

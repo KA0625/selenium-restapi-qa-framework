@@ -32,7 +32,6 @@ services:
       - SELENIUM_HUB_URL=http://selenium-hub:4444/wd/hub
     volumes:
       - ./:/workspace
-      - ./screenshots:/workspace/screenshots
       - ./test-output:/workspace/test-output
     working_dir: /workspace
     restart: "no"

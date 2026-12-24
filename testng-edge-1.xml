@@ -14,8 +14,8 @@
 		</classes>
 	</test>
 
-	<test name="Nevada_parameterized">
-		<parameter name="stateList" value="'NV'" />
+	<test name="Nevada_Kentucky_parameterized">
+		<parameter name="stateList" value="'NV','KY'" />
 		<classes>
 			<class name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
 		</classes>

@@ -2,7 +2,7 @@
 <!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
 
 <!-- One GitHub Actions VM runs this file. Up to 2 tests, one browser each. -->
-<suite name="USA_County_Website_chrome-1" parallel="tests" thread-count="1">
+<suite name="USA_County_Website_chrome-1" parallel="tests" thread-count="2">
 	<listeners>
 		<listener class-name="naco.reusablecomponent.listeners.Listeners" />
 	</listeners>
@@ -10,6 +10,13 @@
 	<test name="SouthAtlantic_json">
 		<classes>
 			<class name="naco.testcases.TC6_South_JSON_CountyWebsitevalidate" />
+		</classes>
+	</test>
+
+	<test name="Louisiana_parameterized">
+		<parameter name="stateList" value="'LA'" />
+		<classes>
+			<class name="naco.testcases.TC_4_Master_Parameterized_CountyWebsiteValidation" />
 		</classes>
 	</test>
 

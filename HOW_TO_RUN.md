@@ -116,27 +116,29 @@ docker compose down
 
 Nothing to run by hand. Every `git push` to `main` (or **Run workflow** in the Actions tab) starts `.github/workflows/selenium-grid.yml`.
 
-**Jobs 1–8: eight VMs at the same time.** Each VM runs one suite file:
+**Jobs 1–10: ten VMs at the same time.** Each VM runs one suite file:
 
 | VM | Suite file | Tests |
 |---|---|---|
-| chrome-1 | `testng-chrome-1.xml` | SouthAtlantic_json |
+| chrome-1 | `testng-chrome-1.xml` | SouthAtlantic_json, Louisiana |
 | chrome-2 | `testng-chrome-2.xml` | MidWest_DB, Colorado |
 | chrome-3 | `testng-chrome-3.xml` | Northeast_excel, MiddleAtlantic_excel |
+| chrome-4 | `testng-chrome-4.xml` | Georgia, Nebraska |
 | firefox-1 | `testng-firefox-1.xml` | West_excel |
 | firefox-2 | `testng-firefox-2.xml` | MidWest_DB, Montana |
 | firefox-3 | `testng-firefox-3.xml` | South_json, Minnesota |
-| edge-1 | `testng-edge-1.xml` | Illinois, Nevada |
+| edge-1 | `testng-edge-1.xml` | Illinois, Nevada + Kentucky |
 | edge-2 | `testng-edge-2.xml` | Iowa, Arkansas |
+| edge-3 | `testng-edge-3.xml` | Missouri, Virginia |
 
 Every VM:
 
 1. starts MySQL 8 and inserts the state codes into `USA`,
 2. starts a Selenium Grid (`.github/docker-compose-grid.yml`): hub + 2 browser nodes + 2 video recorders,
-3. runs its suite,
-4. uploads `results-<vm>` (JSON + screenshots) and `video-<vm>` (one mp4 per test, kept 14 days).
+3. waits for its turn (10 seconds between the VMs, so that they do not all open NACO at once) and runs its suite,
+4. uploads `video-<vm>` (one mp4 per test, kept 14 days) and its JSON results for the merge job.
 
-**Job 9: combined report.** `ReportMerger` reads the 8 JSON files and uploads `extent-report`. Download it (open the run → **Artifacts**), **unzip it**, and open `extent-report.html`. The screenshots are in the `screenshots` folder next to it. The **Device** tab filters by VM. If a VM delivered no results, the dashboard shows for example "7 of 8".
+**Job 11: combined report.** `ReportMerger` combines the 10 JSON files into the only report, `extent-report`, and the JSON uploads of the single VMs are deleted (they stay for one day if a VM failed). Download it (open the run → **Artifacts**), **unzip it**, and open `extent-report.html`. The screenshots are inside the page (base64), so the one HTML file is all you need. The **Device** tab filters by VM. If a VM delivered no results, the dashboard shows for example "9 of 10".
 
 To combine JSON files on your own machine:
 ```bash
@@ -144,7 +146,7 @@ mvn -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=n
 ```
 
 > The full suites (`testng-chrome.xml`, …) are still used for local, Grid and Docker runs. If you add or change a test there, change the matching `testng-<browser>-<n>.xml` too.
-> To add a VM, add a suite file and a line under `matrix`, and raise the `8` in the merge step.
+> To add a VM, add a suite file and a line under `matrix`, and raise the `10` in the merge step.
 
 ```bash
 git add .
