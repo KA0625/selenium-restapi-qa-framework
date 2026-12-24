@@ -25,6 +25,14 @@ mvn clean test -DsuiteXmlFile=testng-edge.xml -Dbrowser=edge -DrunOnGrid=false -
 
 Report: `test-output/testng-chrome.html` (or `testng-firefox.html` / `testng-edge.html`). The dashboard shows the **State summary** table: each failure label, pass, fail, skipped and time taken per state.
 
+What a failed county shows:
+
+| Failure | Proof in the report |
+|---|---|
+| Broken Link, Website Down, SSL Error, Timeout, Server Error | Response details: link, redirect, status or error, response time, tries, time of the check |
+| Bots Blocked, Client Error, Assertion Fail | Screenshot of a second check in the browser, titled for example "Opened in browser" or "Blocked in browser too" |
+| Website link absent | Message only: NACO has no link for this county |
+
 > To run fewer states, comment out `<test>` blocks in the suite file, or change the `stateList` parameter of a TC4 test (for example `'CO'` → `'CO','UT'`).
 
 ---

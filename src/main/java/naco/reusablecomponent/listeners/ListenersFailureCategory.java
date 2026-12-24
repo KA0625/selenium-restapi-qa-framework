@@ -13,12 +13,15 @@ import naco.api.RestApiCounty;
 	    SERVER_ERROR("Server Error (5xx)"),
 	    NACO_INTEGRATION_ERROR("NACO Integration error"),
 	    WEBSITE_LINK_ABSENT("Website link absent"),
-	    TEST_FAILURE("Test Failure");     // a failure the test did not label (unexpected error)
+	    ASSERTION_FAIL("Assertion Fail");     // a failure the test did not label (unexpected error)
 
 	    /** Name of the TestNG result attribute that holds the category of a failed test. */
 	    public static final String ATTRIBUTE = "FailureCategory";
 	    /** Name of the TestNG result attribute that holds the county website that was checked. */
 	    public static final String WEBSITE_ATTRIBUTE = "website";
+
+	    /** Name of the TestNG result attribute that holds the WebsiteResult of the check. */
+	    public static final String RESULT_ATTRIBUTE = "websiteResult";
 
 	    private final String label;
 
@@ -30,6 +33,14 @@ import naco.api.RestApiCounty;
 	        return label;
 	    }
 
+	    /**
+	     * True when the REST answer alone does not prove a broken website, so a real browser has a look (screenshot).
+	     * For all other failures the response details are the proof.
+	     */
+	    public boolean needsBrowserCheck() {
+	        return this == BOTS_BLOCKED || this == CLIENT_ERROR || this == ASSERTION_FAIL;
+	    }
+
 	    /** Category for a website status code that is not 200. */
 	    public static ListenersFailureCategory fromStatus(int status) {
 	        if (status == RestApiCounty.NO_RESPONSE) return WEBSITE_DOWN;
@@ -39,7 +50,7 @@ import naco.api.RestApiCounty;
 	        if (status == 403 || status == 429) return BOTS_BLOCKED;
 	        if (status >= 400 && status <= 499) return CLIENT_ERROR;
 	        if (status >= 500 && status <= 599) return SERVER_ERROR;
-	        return TEST_FAILURE;   // anything else that is not 200 (for example an unfollowed 3xx)
+	        return ASSERTION_FAIL;   // anything else that is not 200 (for example an unfollowed 3xx)
 	    }
 	}
 

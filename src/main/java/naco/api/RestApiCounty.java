@@ -8,6 +8,7 @@ import java.net.NoRouteToHostException;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.UnknownHostException;
+import java.time.Instant;
 
 import javax.net.ssl.SSLException;
 
@@ -72,23 +73,34 @@ public class RestApiCounty {
 
 	 
 	    public int getWebsiteStatus(String url) {
-	        String link = withScheme(url);
-	        int result = NO_RESPONSE;
+	        return checkWebsite(url).status;
+	    }
+
+	    /** Requests the website (a second time when no answer came) and keeps the details for the report. */
+	    public WebsiteResult checkWebsite(String url) {
+	        WebsiteResult result = new WebsiteResult();
+	        result.link = withScheme(url);
 	        for (int attempt = 1; attempt <= 2; attempt++) {
+	            result.tries = attempt;
+	            result.checkedAt = Instant.now();
 	            try {
-	                return followRedirects(link);
+	                followRedirects(result);
+	                result.responseMillis = Instant.now().toEpochMilli() - result.checkedAt.toEpochMilli();
+	                return result;
 	            } catch (Exception e) {
-	                result = classify(e);
+	                result.responseMillis = Instant.now().toEpochMilli() - result.checkedAt.toEpochMilli();
+	                result.status = classify(e);
+	                result.answer = describe(e);
 	            }
 	        }
 	        return result;
 	    }
 
 	 
-	    private int followRedirects(String link) throws Exception {
-	        String current = link;
-	        int status = NO_RESPONSE;
+	    private void followRedirects(WebsiteResult result) throws Exception {
+	        String current = result.link;
 	        for (int hop = 0; hop < MAX_REDIRECTS; hop++) {
+	            result.finalAddress = current;
 	            Response response = given()
 	                    .config(CONFIG)
 	                    .urlEncodingEnabled(false)          // the link is already a URL; do not encode it again
@@ -96,14 +108,16 @@ public class RestApiCounty {
 	                    .redirects().follow(false)
 	                    .when()
 	                    .get(current);
-	            status = response.statusCode();
+	            int status = response.statusCode();
+	            result.status = status;
+	            result.answer = response.statusLine().replaceFirst("^HTTP/\\S+\\s+", "").replace("<none>", "").trim();
 	            String location = response.getHeader("Location");
 	            if (status < 300 || status > 399 || location == null || location.isBlank()) {
-	                return status;
+	                return;
 	            }
 	            current = new URL(new URL(current), location.trim()).toString();   // relative or absolute
 	        }
-	        return status;   
+	        result.answer += " (stopped after " + MAX_REDIRECTS + " redirects)";
 	    }
 
 	  
@@ -113,6 +127,17 @@ public class RestApiCounty {
 	            link = "https://" + link;
 	        }
 	        return link;
+	    }
+
+	    /** The error in words, with the original message. */
+	    private static String describe(Throwable e) {
+	        for (Throwable t = e; t != null; t = t.getCause()) {
+	            if (t instanceof UnknownHostException) return "No answer: address not found (DNS)";
+	            if (t.getClass().getSimpleName().contains("ConnectTimeout")) return "No answer: no connection within 10 seconds";
+	            if (t instanceof SocketTimeoutException) return "No answer: " + t.getMessage();
+	            if (t.getCause() == null || t.getCause() == t) return "No answer: " + t.getClass().getSimpleName() + ": " + t.getMessage();
+	        }
+	        return "No answer";
 	    }
 
 	    private static int classify(Throwable e) {

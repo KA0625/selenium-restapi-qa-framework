@@ -9,6 +9,7 @@ import com.aventstack.extentreports.ExtentTest;
 
 import io.restassured.response.Response;
 import naco.api.RestApiCounty;
+import naco.api.WebsiteResult;
 import naco.reusablecomponent.listeners.ListenersFailureCategory;
 import naco.reusablecomponent.listeners.Listeners;
 
@@ -31,7 +32,11 @@ public class CountyWebsiteCheck {
 
     /** Runs the check with the REST status check. */
     public void verify(String countyName, String fips) {
-        verify(countyName, fips, api::getWebsiteStatus);
+        verify(countyName, fips, link -> {
+            WebsiteResult result = api.checkWebsite(link);
+            record(ListenersFailureCategory.RESULT_ATTRIBUTE, result);   // the listener shows it when the check fails
+            return result.status;
+        });
     }
 
     /** Runs the check with any status checker (the CDP demo passes its own). */
@@ -57,7 +62,7 @@ public class CountyWebsiteCheck {
             website = null;
             fail(ListenersFailureCategory.WEBSITE_LINK_ABSENT, countyName);
         }
-        record(ListenersFailureCategory.WEBSITE_ATTRIBUTE, website);   // the listener opens this link for the screenshot
+        record(ListenersFailureCategory.WEBSITE_ATTRIBUTE, website);   // the listener opens this link when a browser check is needed
 
         // 3: the county website must answer 200
         status = statusChecker.applyAsInt(website);

@@ -21,6 +21,8 @@ public class TestResultJson {
     public List<LogLine> logs = new ArrayList<>();
     /** Failure screenshot as a base64 data URI (JPEG), or null. */
     public String screenshot;
+    /** What the browser saw, for example "Opened in browser", or null. */
+    public String screenshotTitle;
 
     public static class LogLine {
         public long time;

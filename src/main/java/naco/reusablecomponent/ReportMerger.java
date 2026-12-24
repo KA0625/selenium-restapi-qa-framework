@@ -100,7 +100,7 @@ public class ReportMerger {
             logs.get(i).setTimestamp(new Date(r.logs.get(i).time));
         }
         if (r.screenshot != null) {
-            test.addScreenCaptureFromBase64String(r.screenshot, "Failure Screenshot: " + r.category);
+            test.addScreenCaptureFromBase64String(r.screenshot, r.screenshotTitle);
         }
         test.getModel().setStartTime(new Date(r.startTime));
         test.getModel().setEndTime(new Date(r.endTime));

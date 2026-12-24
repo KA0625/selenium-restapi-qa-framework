@@ -132,8 +132,9 @@ flowchart LR
     D -->|yes| E[REST Assured GET<br/>follow redirects<br/>retry once on error]
     E -->|200| P[✅ Pass]
     E -->|other status / error| X3[Labelled failure<br/>Down · Timeout · SSL · Bots Blocked · Broken Link · 4xx · 5xx]
-    X3 --> S[Screenshot of the failing site]
-    P & X1 & X2 & S --> R[Extent / Allure report]
+    X3 -->|Down · Timeout · SSL · Broken Link · 5xx| S[Response details<br/>link · status or error · time · tries]
+    X3 -->|Bots Blocked · 4xx · Assertion Fail| S2[Second check in a real browser<br/>with a screenshot]
+    P & X1 & X2 & S & S2 --> R[Extent / Allure report]
 ```
 
 ## 🛠️ Tech stack
@@ -192,7 +193,7 @@ The `cucumber` Maven profile runs only the Cucumber runners, so TestNG tests are
 
 | Track | Where | What you get |
 |---|---|---|
-| TestNG | `test-output/testng-chrome.html` (named after the suite) | Results, failure labels, screenshots, and a **summary table with the time taken per state** |
+| TestNG | `test-output/testng-chrome.html` (named after the suite) | Results, failure labels, response details or a browser screenshot, and a **summary table with the time taken per state** |
 | TestNG (JSON) | `test-output/testng-chrome.json` | The same results as data; used to combine several runs into one report |
 | GitHub Actions | `extent-report` artifact | One Extent report for all 10 VMs (Device tab = VM), plus a video per test in the `video-*` artifacts |
 | Cucumber | `allure serve allure-results` | One result per county, with a screenshot of the failed website |
@@ -225,13 +226,13 @@ flowchart LR
 
 ## 💡 What I learned
 
-- **Execution speed:** A state's run time depends less on its number of counties than on how its websites behave. Slow sites, timeouts, retries and failure screenshots are what slow a run down.
+- **Execution speed:** A state's run time depends less on its number of counties than on how its websites behave. Slow sites, timeouts, retries and browser checks are what slow a run down.
 - **How different frameworks work:** TestNG runs states and counties in parallel through suite XML files and data providers. Cucumber describes the same check in plain language and runs it one scenario at a time, sharing one browser through hooks.
 - **Handling 3xx redirects:** Many links redirect before they reach the real site. I follow each redirect myself, support relative and absolute addresses, and stop after 10 hops so that a redirect loop cannot hang the test.
 - **Link health checks (HTTP and HTTPS):** A status code alone is not enough. DNS failures, timeouts and SSL errors return no status code at all, so I catch each one and give it its own label. Connection and read timeouts, plus one retry, keep the check reliable.
 - **Parallel browsers and capacity:** More threads do not always mean faster runs. Matching the thread count to the available Grid browsers, and giving each browser container enough shared memory (2 GB here), helps prevent failures caused by the test setup rather than the website.
 - **Two frameworks in one Maven project:** TestNG and Cucumber can share one `pom.xml`. A separate Maven profile with its own Surefire provider keeps each run from picking up the other's tests.
-- **Useful failure reports:** Labels such as *Bots Blocked*, *Timeout* and *Broken Link* show whether a failure is a real website problem or a site refusing automated requests.
+- **Useful failure reports:** Labels such as *Bots Blocked*, *Timeout* and *Broken Link* show whether a failure is a real website problem or a site refusing automated requests. A clear failure shows the response details; an unclear one is opened in a real browser, and the screenshot title says whether it opened there.
 - **Clean design and security:** Keeping page objects and the REST client free of test logic lets both frameworks reuse them. Passwords stay out of the code and come from environment variables or Jenkins credentials.
 
 ## 👤 Author
