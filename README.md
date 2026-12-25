@@ -227,7 +227,7 @@ flowchart LR
 ## 💡 What I learned
 
 - **Execution speed:** A state's run time depends less on its number of counties than on how its websites behave. Slow sites, timeouts, retries and browser checks are what slow a run down.
-- **How different frameworks work:** TestNG runs states and counties in parallel through suite XML files and data providers. Cucumber describes the same check in plain language and runs it one scenario at a time, sharing one browser through hooks.
+- **How different frameworks work:** TestNG runs states and counties in parallel through suite XML files and data providers. Cucumber describes the same check in plain language and runs the scenarios of a state one at a time, sharing one browser through hooks. Up to 3 runners run in parallel, each in its own Java process, so no `ThreadLocal` is needed.
 - **Handling 3xx redirects:** Many links redirect before they reach the real site. I follow each redirect myself, support relative and absolute addresses, and stop after 10 hops so that a redirect loop cannot hang the test.
 - **Link health checks (HTTP and HTTPS):** A status code alone is not enough. DNS failures, timeouts and SSL errors return no status code at all, so I catch each one and give it its own label. Connection and read timeouts, plus one retry, keep the check reliable.
 - **Parallel browsers and capacity:** More threads do not always mean faster runs. Matching the thread count to the available Grid browsers, and giving each browser container enough shared memory (2 GB here), helps prevent failures caused by the test setup rather than the website.

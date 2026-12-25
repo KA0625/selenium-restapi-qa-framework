@@ -52,7 +52,7 @@ Windows (Command Prompt): `set DB_PASSWORD=<your-db-password>`
 mvn clean test -Pcucumber -Dtest=RunnerKansas
 ```
 
-**Several runners in one build** (they run one after another):
+**Several runners in one build** (up to 3 run at the same time, each in its own Java process with its own browser; change `forkCount` in the `cucumber` profile of `pom.xml`):
 ```bash
 mvn clean test -Pcucumber -Dtest=RunnerKansas,RunnerNorthDakota,RunnerPennsylvania,RunnerMichigan
 ```

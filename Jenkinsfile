@@ -1,5 +1,5 @@
 // Jenkins pipeline: runs the Cucumber runners only (not the TestNG XMLs).
-// Pick a runner when you click "Build with Parameters"; ALL runs every state runner one after another.
+// Pick a runner when you click "Build with Parameters"; ALL runs the six state runners, up to 3 at the same time.
 // Needs in Jenkins: Maven tool "Maven3", Allure Commandline tool "Allure",
 // Allure Jenkins plugin, and a Secret text credential "naco-db-password".
 
@@ -20,7 +20,8 @@ pipeline {
     }
 
     environment {
-        DB_PASSWORD = credentials('naco-db-password')   
+        DB_PASSWORD = credentials('naco-db-password')
+    }
 
     options {
         timestamps()
@@ -53,5 +54,4 @@ pipeline {
             allure commandline: 'Allure 2.40.0', includeProperties: false, results: [[path: 'allure-results']]
         }
     }
-}
 }

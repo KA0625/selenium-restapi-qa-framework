@@ -26,6 +26,9 @@ public class StepDefinitionCucumber {
     private static List<String> stateCodes;                                    
     private static final Map<String, Map<String, String>> COUNTY_FIPS = new HashMap<>();   // state -> (county -> fips)
 
+    private static final Map<String, Integer> LOOKUP_FAILURES = new HashMap<>();   // state -> how often its county list could not be read
+    private static final int MAX_LOOKUP_FAILURES = 3;                              // then the other counties of the state do not try again
+
     private final Hooks hooks;                       // same Hooks instance as @Before/@After (PicoContainer)
     private final RestApiCounty api = new RestApiCounty();
 
@@ -49,13 +52,26 @@ public class StepDefinitionCucumber {
     public void retrieve_counties(String stateCode) {
         state = stateCode;
         assertTrue("State " + stateCode + " is not in the database", stateCodes.contains(stateCode));
+        if (!COUNTY_FIPS.containsKey(stateCode) && LOOKUP_FAILURES.getOrDefault(stateCode, 0) < MAX_LOOKUP_FAILURES) {
+            readCounties(stateCode);
+        }
         if (!COUNTY_FIPS.containsKey(stateCode)) {
+            fail(ListenersFailureCategory.NACO_INTEGRATION_ERROR.label() + ": the county list of " + stateCode + " could not be read from NACO");
+        }
+        assertFalse("No counties found on the page for " + stateCode, COUNTY_FIPS.get(stateCode).isEmpty());
+    }
+
+    /** Reads and saves the counties of a state. When it fails, this county fails and the next one tries again. */
+    private void readCounties(String stateCode) {
+        try {
             Page2CountyExpolorerPage p2 = hooks.openExplorer().GoToCountyExplorer();
             p2.toggleclick();
             p2.selectstate(stateCode);
             COUNTY_FIPS.put(stateCode, p2.getcountyfips(stateCode));
+        } catch (RuntimeException e) {
+            int failures = LOOKUP_FAILURES.merge(stateCode, 1, Integer::sum);
+            System.out.println("NACO county list for " + stateCode + " failed, " + failures + " of " + MAX_LOOKUP_FAILURES + ": " + e.getMessage());
         }
-        assertFalse("No counties found on the page for " + stateCode, COUNTY_FIPS.get(stateCode).isEmpty());
     }
 
     @When("User validates website for county {string}")

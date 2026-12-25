@@ -70,7 +70,7 @@
       Cucumber profile: runs the JUnit Cucumber runners instead of a TestNG XML.
       Usage: mvn test -Pcucumber -Dtest=RunnerKansas
              mvn test -Pcucumber -Dtest="RunnerKansas,RunnerMichigan"
-      Runners run one after another (the Cucumber Hooks share one browser).
+      Up to 3 runners run at the same time, each in its own Java process with its own browser.
     -->
     <profile>
       <id>cucumber</id>
@@ -82,6 +82,8 @@
             <version>3.2.5</version>
             <configuration>
               <suiteXmlFiles combine.self="override"/>
+              <forkCount>3</forkCount>
+              <reuseForks>true</reuseForks>
               <includes>
                 <include>runner/naco/Runner*.java</include>
               </includes>
