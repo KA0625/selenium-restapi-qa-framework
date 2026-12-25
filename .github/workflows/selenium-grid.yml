@@ -7,9 +7,9 @@ on:
       - main
 
 jobs:
-  # Jobs 1-10: every matrix entry is its own VM. All 10 run at the same time.
+  # TestNG: every matrix entry is its own VM. All 10 run at the same time.
   run-tests:
-    name: VM ${{ matrix.browser }}-${{ matrix.part }}
+    name: TestNG ${{ matrix.browser }}-${{ matrix.part }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false        # one broken VM must not stop the others
@@ -77,53 +77,7 @@ jobs:
       - name: Initialize Database (Create USA table)
         env:
           MYSQL_PWD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
-        run: |
-          echo "Creating USA table..."
-          mysql -h 127.0.0.1 -u root naco << 'EOF'
-            CREATE TABLE IF NOT EXISTS USA (
-              StateCode VARCHAR(5) PRIMARY KEY,
-              StateName VARCHAR(100)
-            );
-
-            INSERT IGNORE INTO USA (StateCode, StateName) VALUES
-              ('WI', 'Wisconsin'),
-              ('OH', 'Ohio'),
-              ('AL', 'Alabama'),
-              ('WV', 'West Virginia'),
-              ('DE', 'Delaware'),
-              ('FL', 'Florida'),
-              ('NJ', 'New Jersey'),
-              ('VT', 'Vermont'),
-              ('MA', 'Massachusetts'),
-              ('NH', 'New Hampshire'),
-              ('ME', 'Maine'),
-              ('NY', 'New York'),
-              ('PA', 'Pennsylvania'),
-              ('IA', 'Iowa'),
-              ('MS', 'Mississippi'),
-              ('TN', 'Tennessee'),
-              ('AZ', 'Arizona'),
-              ('CA', 'California'),
-              ('NM', 'New Mexico'),
-              ('UT', 'Utah'),
-              ('WY', 'Wyoming'),
-              ('ID', 'Idaho'),
-              ('TX', 'Texas'),
-              ('CO', 'Colorado'),
-              ('NV', 'Nevada'),
-              ('AR', 'Arkansas'),
-              ('IL', 'Illinois'),
-              ('MI', 'Michigan'),
-              ('NC', 'North Carolina'),
-              ('MN', 'Minnesota'),
-              ('MT', 'Montana'),
-              ('LA', 'Louisiana'),
-              ('GA', 'Georgia'),
-              ('NE', 'Nebraska'),
-              ('KY', 'Kentucky'),
-              ('MO', 'Missouri'),
-              ('VA', 'Virginia');
-          EOF
+        run: mysql -h 127.0.0.1 -u root naco < .github/usa-states.sql
 
       - name: Start Selenium Grid (hub + 2 nodes + 2 video recorders)
         run: |
@@ -178,10 +132,80 @@ jobs:
           compression-level: 0    # mp4 is already compressed
           retention-days: 14
 
-  # Job 11: combines the 10 JSON files into one Allure report.
+  # Cucumber: one VM per runner, at the same time as the TestNG VMs. No Grid: Chrome runs on the VM itself.
+  run-cucumber:
+    name: Cucumber ${{ matrix.runner }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - RunnerTexas
+          - RunnerWithLessCountyStates      # SD, ID, AK, SC, OK
+          - RunnerKansas
+          - RunnerIndiana
+          - RunnerMichigan
+          - RunnerPennsylvania
+          - RunnerNorthDakota
+
+    services:
+      mysql:
+        image: mysql:8.0
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          MYSQL_DATABASE: naco
+        # The steps start when MySQL is healthy
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -p${MYSQL_ROOT_PASSWORD}"
+          --health-interval=5s
+          --health-timeout=10s
+          --health-retries=15
+          --health-start-period=20s
+          --cap-add=SYS_NICE
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Initialize Database (Create USA table)
+        env:
+          MYSQL_PWD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+        run: mysql -h 127.0.0.1 -u root naco < .github/usa-states.sql
+
+      # 5, 15, 25 ... seconds: between the TestNG VMs, so that they do not all open the NACO home page at once
+      - name: Wait for this VM's turn
+        run: sleep ${{ strategy.job-index }}5
+
+      # The VM has no screen; xvfb gives Chrome a virtual one. Failed county websites do not fail the job
+      - name: Run Cucumber
+        env:
+          DB_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+        run: |
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" \
+            mvn -B clean test -Pcucumber "-Dtest=${{ matrix.runner }}" -Dbrowser=chrome
+
+      # Only for the merge job, which deletes it again
+      - name: Upload Allure results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.runner }}
+          path: allure-results
+          if-no-files-found: error
+          retention-days: 1
+
+  # Last job: combines the results of all 17 VMs into one Allure report.
   merge-report:
     name: Combined Allure report
-    needs: run-tests
+    needs: [run-tests, run-cucumber]
     if: ${{ !cancelled() }}      # also when a VM failed: report what the others delivered
     runs-on: ubuntu-latest
     permissions:
@@ -198,17 +222,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Download the JSON results of all VMs
+      - name: Download the results of all VMs
         uses: actions/download-artifact@v4
         with:
           pattern: results-*
           path: all-results
 
-      - name: Turn the JSON results into Allure results
+      - name: Combine the results of TestNG and Cucumber
         run: |
           mvn -B -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
             -Dexec.mainClass=naco.reusablecomponent.ReportMerger \
-            -Dexec.args="all-results target/allure-results 10"
+            -Dexec.args="all-results target/allure-results 17"
 
       # The report is one HTML file with everything inside, also the screenshots
       - name: Generate the Allure report
@@ -230,7 +254,7 @@ jobs:
 
       # Leaves one report and the videos. Kept for a day when a VM failed, so that VM can be run again
       - name: Delete the results of the single VMs
-        if: ${{ needs.run-tests.result == 'success' }}
+        if: ${{ needs.run-tests.result == 'success' && needs.run-cucumber.result == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

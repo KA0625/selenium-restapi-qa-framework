@@ -15,9 +15,12 @@ import io.cucumber.java.en.When;
 import io.qameta.allure.Allure;
 import io.restassured.response.Response;
 import naco.api.RestApiCounty;
+import naco.api.WebsiteResult;
 import naco.datadriven.DataBaseReader;
 import naco.hooks.Hooks;
 import naco.pageobject.Page2CountyExpolorerPage;
+import naco.reusablecomponent.BrowserCheck;
+import naco.reusablecomponent.ConfigReader;
 import naco.reusablecomponent.listeners.ListenersFailureCategory;
 
 
@@ -29,11 +32,12 @@ public class StepDefinitionCucumber {
     private static final Map<String, Integer> LOOKUP_FAILURES = new HashMap<>();   // state -> how often its county list could not be read
     private static final int MAX_LOOKUP_FAILURES = 3;                              // then the other counties of the state do not try again
 
-    private final Hooks hooks;                       // same Hooks instance as @Before/@After (PicoContainer)
+    private final Hooks hooks;                       // opens the browser (PicoContainer)
     private final RestApiCounty api = new RestApiCounty();
 
     private String state;
     private String countyName;
+    private String website;
     private int status;
 
     public StepDefinitionCucumber(Hooks hooks) {
@@ -51,6 +55,7 @@ public class StepDefinitionCucumber {
     @And("User retrieves county and fips for state {string} from County Explorer page")
     public void retrieve_counties(String stateCode) {
         state = stateCode;
+        Allure.epic(new ConfigReader().getBrowser());   // Behaviors tab: one group per browser
         assertTrue("State " + stateCode + " is not in the database", stateCodes.contains(stateCode));
         if (!COUNTY_FIPS.containsKey(stateCode) && LOOKUP_FAILURES.getOrDefault(stateCode, 0) < MAX_LOOKUP_FAILURES) {
             readCounties(stateCode);
@@ -71,6 +76,7 @@ public class StepDefinitionCucumber {
         } catch (RuntimeException e) {
             int failures = LOOKUP_FAILURES.merge(stateCode, 1, Integer::sum);
             System.out.println("NACO county list for " + stateCode + " failed, " + failures + " of " + MAX_LOOKUP_FAILURES + ": " + e.getMessage());
+            Hooks.closeBrowser();   // the next county tries with a new browser
         }
     }
 
@@ -98,23 +104,38 @@ public class StepDefinitionCucumber {
         }
 
         // 2. Website link from the NACO JSON: empty -> Website Link Absent
-        String website = api.getWebsite(response);
+        website = api.getWebsite(response);
         if (website == null || website.isBlank()) {
             fail(ListenersFailureCategory.WEBSITE_LINK_ABSENT.label() + ": " + countyName);
         }
-        hooks.website = website;                     // used by @After for the failure screenshot
 
         // 3. Status code of the govt website: anything but 200 fails with its category
-        status = api.getWebsiteStatus(website);
+        WebsiteResult result = api.checkWebsite(website);
+        status = result.status;
         System.out.println("County: " + countyName + " | Status: " + status);
         if (status != 200) {
-            fail(ListenersFailureCategory.fromStatus(status).label() + ": " + countyName
+            ListenersFailureCategory category = ListenersFailureCategory.fromStatus(status);
+            showProof(category, result);
+            fail(category.label() + ": " + countyName
                     + " | " + website + " | status " + status);
+        }
+    }
+
+    /** Proof of the failure on the county's Allure page, the same as in the TestNG reports: a browser screenshot or the response details. */
+    private void showProof(ListenersFailureCategory category, WebsiteResult result) {
+        if (!category.needsBrowserCheck()) {
+            Allure.descriptionHtml(result.toHtml());
+            return;
+        }
+        BrowserCheck check = BrowserCheck.open(Hooks.getDriver(), website);
+        if (check != null) {
+            Allure.descriptionHtml("<b>" + check.title + "</b>");
+            Allure.addAttachment(check.title, "text/html", check.toHtml(), "html");   // Allure removes images from a description
         }
     }
 
     @Then("County website should be up")
     public void county_website_should_be_up() {
-        Allure.step(countyName + " | " + hooks.website + " | status " + status);
+        Allure.step(countyName + " | " + website + " | status " + status);
     }
 }

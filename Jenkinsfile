@@ -14,7 +14,7 @@ pipeline {
         choice(
             name: 'RUNNER',
             choices: ['RunnerKansas', 'RunnerNorthDakota', 'RunnerPennsylvania', 'RunnerMichigan',
-                      'RunnerIndiana', 'RunnerTexas', 'RunnerLatest', 'ALL'],
+                      'RunnerIndiana', 'RunnerTexas', 'RunnerWithLessCountyStates', 'ALL'],
             description: 'Cucumber runner to execute'
         )
     }

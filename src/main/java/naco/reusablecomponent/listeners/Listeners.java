@@ -1,22 +1,12 @@
 package naco.reusablecomponent.listeners;
 
-import java.awt.Color;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
-import javax.imageio.ImageIO;
-
-import org.openqa.selenium.JavascriptExecutor;
-import org.openqa.selenium.UnhandledAlertException;
 import org.openqa.selenium.WebDriver;
 import org.testng.ISuite;
 import org.testng.ISuiteListener;
@@ -34,19 +24,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import naco.api.WebsiteResult;
 import naco.reusablecomponent.BaseTest;
+import naco.reusablecomponent.BrowserCheck;
 import naco.reusablecomponent.ConfigReader;
 import naco.reusablecomponent.ExternalReport;
 import naco.reusablecomponent.StateSummary;
 import naco.reusablecomponent.TestResultJson;
-import org.openqa.selenium.OutputType;
-import org.openqa.selenium.TakesScreenshot;
 public class Listeners extends BaseTest implements ITestListener, ISuiteListener {
 
     public static ThreadLocal<ExtentTest> test = new ThreadLocal<>();
     private ExtentReports extent;
-
-    /** Limit for opening a county website in the browser; the NACO pages keep the browser's normal limit. */
-    private static final Duration FAILED_WEBSITE_LIMIT = Duration.ofSeconds(30);
 
     private static final StateSummary SUMMARY = new StateSummary();
     /** All results of this run; written to test-output/<suite>.json. */
@@ -174,6 +160,20 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
         }
     }
 
+    /** Attaches the browser check of an unclear failure to the Extent test. Returns the screenshot (base64, no image file), or null. */
+    private Media attachBrowserCheck(ITestResult result) {
+        Object instance = result.getInstance();
+        WebDriver d = (instance instanceof BaseTest) ? ((BaseTest) instance).driver : null;
+        Object website = result.getAttribute(ListenersFailureCategory.WEBSITE_ATTRIBUTE);
+        if (d == null || website == null) return null;
+
+        BrowserCheck check = BrowserCheck.open(d, website.toString());
+        if (check == null) return null;
+        test.get().addScreenCaptureFromBase64String(check.image, check.title);
+        List<Media> media = test.get().getModel().getMedia();
+        return media.get(media.size() - 1);
+    }
+
     private void writeJson() {
         File file = new File(System.getProperty("user.dir") + "/test-output/" + ExternalReport.getReportName() + ".json");
         file.getParentFile().mkdirs();
@@ -185,85 +185,4 @@ public class Listeners extends BaseTest implements ITestListener, ISuiteListener
             }
         }
     }
-
-    /**
-     * Second check of an unclear failure: opens the website in the test's browser and attaches a screenshot
-     * whose title says what the browser got. This is a new visit, so it can differ from the REST answer.
-     * The browser is shared by the parallel DataProvider rows, so one website at a time (synchronized).
-     * Returns the attached screenshot (base64, no image file), or null.
-     */
-    private Media attachBrowserCheck(ITestResult result) {
-        Object instance = result.getInstance();
-        WebDriver d = (instance instanceof BaseTest) ? ((BaseTest) instance).driver : null;
-        Object website = result.getAttribute(ListenersFailureCategory.WEBSITE_ATTRIBUTE);
-        if (d == null || website == null) return null;
-
-        synchronized (d) {
-            Duration normalLimit = null;
-            try {
-                normalLimit = d.manage().timeouts().getPageLoadTimeout();
-                d.manage().timeouts().pageLoadTimeout(FAILED_WEBSITE_LIMIT);
-                openBlankPage(d);
-                try {
-                    d.get(website.toString());
-                } catch (Exception pageError) {
-                    // DNS / timeout error pages can still be captured
-                }
-                String title = browserAnswer(d);
-                String image = toJpegDataUri(((TakesScreenshot) d).getScreenshotAs(OutputType.BYTES));
-                test.get().addScreenCaptureFromBase64String(image, title);
-                List<Media> media = test.get().getModel().getMedia();
-                return media.get(media.size() - 1);
-            } catch (Exception e) {
-                System.err.println("Could not take failure screenshot: " + e.getMessage());
-                return null;
-            } finally {
-                if (normalLimit != null) {
-                    try {
-                        d.manage().timeouts().pageLoadTimeout(normalLimit);
-                    } catch (Exception e) {
-                        System.err.println("Could not restore the page load limit: " + e.getMessage());
-                    }
-                }
-            }
-        }
-    }
-
-    /** Clears the browser, so that the screenshot never shows the previous website when this one does not open. */
-    private static void openBlankPage(WebDriver d) {
-        try {
-            d.get("about:blank");
-        } catch (UnhandledAlertException signInWindow) {
-            d.get("about:blank");   // the previous website left a sign-in window; it is closed now
-        }
-    }
-
-    /** Status code the browser got for the open page, in words. */
-    private static String browserAnswer(WebDriver d) {
-        long status = 0;
-        try {
-            Object value = ((JavascriptExecutor) d).executeScript(
-                    "var n = performance.getEntriesByType('navigation')[0]; return n && n.responseStatus || 0;");
-            status = ((Number) value).longValue();
-        } catch (UnhandledAlertException e) {
-            return "Browser asks to sign in";
-        } catch (Exception e) {
-            // no answer, or an error page of the browser
-        }
-        if (status == 0) return "Did not open in browser";
-        if (status == 200) return "Opened in browser";
-        if (status == 403 || status == 429) return "Blocked in browser too (status " + status + ")";
-        return "Browser got status " + status;
-    }
-
-    /** JPEG is several times smaller than PNG; with hundreds of embedded images the report would not open otherwise. */
-    private static String toJpegDataUri(byte[] png) throws IOException {
-        BufferedImage source = ImageIO.read(new ByteArrayInputStream(png));
-        BufferedImage rgb = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_RGB);   // JPEG has no transparency
-        rgb.createGraphics().drawImage(source, 0, 0, Color.WHITE, null);
-        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
-        ImageIO.write(rgb, "jpg", jpeg);
-        return "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg.toByteArray());
-    }
-
 }

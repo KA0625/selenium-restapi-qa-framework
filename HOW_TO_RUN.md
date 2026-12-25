@@ -4,7 +4,7 @@
 
 All run modes in one place. Replace `<your-db-password>` with your own; never commit it.
 
-**Contents:** [TestNG + Extent](#-1-testng--extent-report) · [Cucumber + Allure](#-2-cucumber--allure-report) · [Selenium Grid](#-3-selenium-grid-testng) · [Docker](#-4-docker--selenium-grid-testng) · [GitHub Actions](#%EF%B8%8F-5-cloud-github-actions-testng) · [Jenkins](#%EF%B8%8F-6-jenkins-cucumber) · [Settings](#-7-settings)
+**Contents:** [TestNG + Extent](#-1-testng--extent-report) · [Cucumber + Allure](#-2-cucumber--allure-report) · [Selenium Grid](#-3-selenium-grid-testng) · [Docker](#-4-docker--selenium-grid-testng) · [GitHub Actions](#%EF%B8%8F-5-cloud-github-actions-testng--cucumber) · [Jenkins](#%EF%B8%8F-6-jenkins-cucumber) · [Settings](#-7-settings)
 
 ---
 
@@ -67,7 +67,7 @@ mvn clean test -Pcucumber -Dtest=RunnerIndiana -Dbrowser=firefox
 mvn test -Pcucumber -Dtest=RunnerKansas -Dcucumber.execution.dry-run=true
 ```
 
-Runners: `RunnerIndiana` · `RunnerMichigan` · `RunnerKansas` · `RunnerNorthDakota` · `RunnerPennsylvania` · `RunnerTexas` · `RunnerLatest` (SD, ID, AK, SC, OK).
+Runners: `RunnerIndiana` · `RunnerMichigan` · `RunnerKansas` · `RunnerNorthDakota` · `RunnerPennsylvania` · `RunnerTexas` · `RunnerWithLessCountyStates` (SD, ID, AK, SC, OK).
 
 **From Eclipse / IntelliJ:** right-click a runner class → **Run As → JUnit Test**. Add `DB_PASSWORD` in the run configuration's Environment tab.
 
@@ -75,7 +75,7 @@ Runners: `RunnerIndiana` · `RunnerMichigan` · `RunnerKansas` · `RunnerNorthDa
 ```bash
 allure serve allure-results
 ```
-Every county is its own result; failed ones have the website screenshot attached.
+Every county is its own result. The **Categories** tab groups the failures by label, and a failed county shows the same proof as in the TestNG report (table in section 1): response details, or a browser screenshot with its title.
 
 > ⚠️ `mvn clean` does not delete `allure-results/`. Delete it before a new run if you don't want old results mixed in.
 
@@ -120,11 +120,13 @@ docker compose down
 
 ---
 
-### ☁️ 5. Cloud: GitHub Actions (TestNG)
+### ☁️ 5. Cloud: GitHub Actions (TestNG + Cucumber)
 
 Nothing to run by hand. Every `git push` to `main` (or **Run workflow** in the Actions tab) starts `.github/workflows/selenium-grid.yml`.
 
-**Jobs 1–10: ten VMs at the same time.** Each VM runs one suite file:
+17 VMs run at the same time: 10 for TestNG and 7 for Cucumber. A last job makes one report from all of them.
+
+**TestNG: ten VMs.** Each VM runs one suite file:
 
 | VM | Suite file | Tests |
 |---|---|---|
@@ -139,31 +141,33 @@ Nothing to run by hand. Every `git push` to `main` (or **Run workflow** in the A
 | edge-2 | `testng-edge-2.xml` | Iowa, Arkansas |
 | edge-3 | `testng-edge-3.xml` | Missouri, Virginia |
 
-Every VM:
+Every TestNG VM:
 
-1. starts MySQL 8 and inserts the state codes into `USA`,
+1. starts MySQL 8 and inserts the state codes of `.github/usa-states.sql` into `USA`,
 2. starts a Selenium Grid (`.github/docker-compose-grid.yml`): hub + 2 browser nodes + 2 video recorders,
 3. waits for its turn (10 seconds between the VMs, so that they do not all open NACO at once) and runs its suite,
 4. uploads `video-<vm>` (one mp4 per test, kept 14 days) and its JSON results for the merge job.
 
-**Job 11: combined Allure report.** `ReportMerger` turns the 10 JSON files into Allure results, and Allure makes the only report from them, `allure-report`. The JSON uploads of the single VMs are then deleted (they stay for one day if a VM failed). Download the report (open the run → **Artifacts**), **unzip it**, and open `allure-report.html`. The screenshots are inside the page, so the one HTML file is all you need.
+**Cucumber: seven VMs.** Each VM runs one runner: `RunnerTexas`, `RunnerKansas`, `RunnerIndiana`, `RunnerMichigan`, `RunnerPennsylvania`, `RunnerNorthDakota` and `RunnerWithLessCountyStates` (SD, ID, AK, SC, OK). It starts MySQL the same way, runs Chrome on the VM itself with a virtual screen (`xvfb`), and uploads its Allure results. There is no Grid and no video.
+
+**Last job: combined Allure report.** `ReportMerger` turns the TestNG JSON files into Allure results and gives the Cucumber results the same groups. Allure makes the only report from them, `allure-report`. The uploads of the single VMs are then deleted (they stay for one day if a VM failed). Download the report (open the run → **Artifacts**), **unzip it**, and open `allure-report.html`. The screenshots are inside the page, so the one HTML file is all you need.
 
 | Tab | Shows |
 |---|---|
-| Overview | Pass rate, and under **Environment** (click **Show all**) one line per state: pass, each failure label, time taken. **VMs** shows for example "9 of 10" if a VM delivered no results |
+| Overview | Pass rate, and under **Environment** (click **Show all**) one line per state: pass, each failure label, time taken. **VMs** shows for example "16 of 17" if a VM delivered no results |
 | Categories | Failure label → state → counties |
 | Suites | State → counties, passed and failed |
 | Behaviors | Browser → VM → counties |
 | Timeline | When each VM ran which state |
 
-To make the same report from JSON files on your own machine (needs the Allure command line; GitHub uses 2.40.0):
+To make the same report on your own machine, put the TestNG JSON files (`testng-….json`) and the Cucumber `allure-results` folders into one folder (needs the Allure command line; GitHub uses 2.40.0):
 ```bash
-mvn -q clean compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java "-Dexec.mainClass=naco.reusablecomponent.ReportMerger" "-Dexec.args=<folder with json files> target/allure-results"
+mvn -q clean compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java "-Dexec.mainClass=naco.reusablecomponent.ReportMerger" "-Dexec.args=<folder with the results> target/allure-results"
 allure generate target/allure-results --single-file -o target/allure-report
 ```
 
 > The full suites (`testng-chrome.xml`, …) are still used for local, Grid and Docker runs, which make an Extent report. If you add or change a test there, change the matching `testng-<browser>-<n>.xml` too.
-> To add a VM, add a suite file and a line under `matrix`, and raise the `10` in the merge step.
+> To add a VM, add a suite file or a runner and its line under `matrix`, and raise the `17` in the merge step. A new state also needs a line in `.github/usa-states.sql`.
 
 ```bash
 git add .
@@ -199,7 +203,7 @@ The Jenkins machine needs MySQL reachable at `localhost:3306` (or set `DB_URL`) 
 **Run**
 
 1. Open the job → **Build with Parameters**.
-2. Choose `RUNNER`: `RunnerKansas`, `RunnerNorthDakota`, `RunnerPennsylvania`, `RunnerMichigan`, `RunnerIndiana`, `RunnerTexas`, `RunnerLatest`, or `ALL` (the six state runners).
+2. Choose `RUNNER`: `RunnerKansas`, `RunnerNorthDakota`, `RunnerPennsylvania`, `RunnerMichigan`, `RunnerIndiana`, `RunnerTexas`, `RunnerWithLessCountyStates`, or `ALL` (the six state runners).
 3. Click **Build**.
 
 The pipeline runs:

@@ -1,66 +1,42 @@
 package naco.hooks;
 
-import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.Arrays;
 
-import org.openqa.selenium.OutputType;
-import org.openqa.selenium.TakesScreenshot;
+import org.openqa.selenium.Dimension;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.edge.EdgeDriver;
 import org.openqa.selenium.firefox.FirefoxDriver;
 
-import io.cucumber.java.After;
 import io.cucumber.java.AfterAll;
-import io.cucumber.java.Before;
-import io.cucumber.java.Scenario;
 import io.github.bonigarcia.wdm.WebDriverManager;
-import io.qameta.allure.Allure;
 import naco.pageobject.Page1WelcomePage;
 import naco.reusablecomponent.ConfigReader;
+import naco.reusablecomponent.ReportMerger;
 
 public class Hooks {
 
     private static WebDriver driver;
 
-    /** County website checked in the current scenario (set by the step definition). */
-    public String website;
-
-    @Before
-    public void resetScenario() {
-        website = null;
-    }
-
-    @After
-    public void screenshotOnFailure(Scenario scenario) {
-        if (!scenario.isFailed()) {
-            return;
-        }
-        try {
-            if (website != null) {
-                getDriver();                         // opens the browser if it is not open yet
-                try {
-                    driver.get(website);
-                } catch (Exception navigationError) {
-                    // error pages (DNS failure, timeout) can still be captured
-                }
-            } else if (driver == null) {
-                return;                              // failed before any page or website (e.g. database)
-            }
-            byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
-            Allure.addAttachment("Failed_Screenshot_" + scenario.getName(), "image/png",
-                    new ByteArrayInputStream(screenshot), "png");
-        } catch (Exception e) {
-            System.err.println("Could not take screenshot: " + e.getMessage());
-        }
+    /** Failure labels for the Categories tab. */
+    @AfterAll
+    public static void writeCategories() throws IOException {
+        ReportMerger.writeCategories(Paths.get("allure-results"));
     }
 
     @AfterAll
     public static void closeBrowser() {
         if (driver != null) {
-            driver.quit();
+            try {
+                driver.quit();
+            } catch (WebDriverException e) {
+                System.err.println("Could not close the browser: " + e.getMessage());   // it was already dead
+            }
             driver = null;
         }
     }
@@ -71,14 +47,31 @@ public class Hooks {
         return new Page1WelcomePage(driver);
     }
 
-    /** The browser, opened on first use. */
+    /** The browser, opened on first use, and again when it crashed or was closed. */
     public static WebDriver getDriver() {
+        if (driver != null && !isAlive()) {
+            System.out.println("The browser is gone; opening a new one.");
+            closeBrowser();
+        }
         if (driver == null) {
             driver = initializeDriver(new ConfigReader().getBrowser());
-            driver.manage().window().maximize();
+            try {
+                driver.manage().window().maximize();
+            } catch (WebDriverException e) {
+                driver.manage().window().setSize(new Dimension(1920, 1080));   // the virtual screen of a cloud VM cannot maximize
+            }
             driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(30));
         }
         return driver;
+    }
+
+    private static boolean isAlive() {
+        try {
+            driver.getWindowHandle();
+            return true;
+        } catch (WebDriverException e) {
+            return false;
+        }
     }
 
     private static WebDriver initializeDriver(String browserName) {

@@ -4,6 +4,7 @@ import org.junit.runner.RunWith;
 import io.cucumber.junit.Cucumber;
 import io.cucumber.junit.CucumberOptions;
 
+/** The states with fewer counties: SD, ID, AK, SC and OK. */
 @RunWith(Cucumber.class)
 @CucumberOptions(
 	    features = {
@@ -18,7 +19,7 @@ import io.cucumber.junit.CucumberOptions;
 	    glue = {"naco.StepDefinitionLatest", "naco.hooks"},
 	    plugin = {"pretty", "io.qameta.allure.cucumber7jvm.AllureCucumber7Jvm"},
 	    monochrome = true)
-public class RunnerLatest {
+public class RunnerWithLessCountyStates {
 	
 }
 
